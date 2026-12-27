@@ -122,15 +122,7 @@ class PhaseR3ScalabilityAndDomainTest {
             Long ttl = redisTemplate.getExpire(AdminSystemService.ROLES_CACHE_KEY, TimeUnit.SECONDS);
             assertThat(ttl).isNotNull().isGreaterThan(0L).isLessThanOrEqualTo(300L);
 
-            roleRepository.saveAndFlush(new Role("ROLE_R3_TEST", "R3 test role"));
-            mockMvc.perform(admin.applyWithCsrf(post("/api/admin/reload")))
-                    .andExpect(status().isOk());
-
-            mockMvc.perform(admin.apply(get("/api/admin/roles")))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[*].value", org.hamcrest.Matchers.hasItem("ROLE_R3_TEST")));
-
-            // Cache expiry/eviction reloads directly from DB without manual /reload
+            // Cache expiry/eviction reloads directly from DB without manual reload endpoint
             redisTemplate.delete(AdminSystemService.ROLES_CACHE_KEY);
             roleRepository.saveAndFlush(new Role("ROLE_R3_TTL", "R3 TTL role"));
 
@@ -138,7 +130,6 @@ class PhaseR3ScalabilityAndDomainTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[*].value", org.hamcrest.Matchers.hasItem("ROLE_R3_TTL")));
         } finally {
-            roleRepository.deleteById("ROLE_R3_TEST");
             roleRepository.deleteById("ROLE_R3_TTL");
             roleRepository.flush();
             redisTemplate.delete(AdminSystemService.ROLES_CACHE_KEY);

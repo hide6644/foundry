@@ -158,9 +158,6 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.goto("/admin/active-users");
   await expect(page.getByRole("cell", { name: "administrator" })).toBeVisible();
 
-  await page.getByRole("button", { name: "マスタ再読込" }).click();
-  await expect(page.getByText("マスタを再読み込みしました。")).toBeVisible();
-
   // Create user via Admin UI (verify MIG-06 labels & REF-01 no default expiry)
   await page.goto("/admin/master/users/new");
   await expect(page.getByLabel("アカウント有効期限日時")).toBeVisible();

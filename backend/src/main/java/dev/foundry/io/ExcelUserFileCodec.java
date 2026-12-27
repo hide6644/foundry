@@ -74,8 +74,7 @@ public class ExcelUserFileCodec {
             Locale locale,
             Consumer<Consumer<ExportedUserRow>> rowStreamer
     ) {
-        SXSSFWorkbook workbook = new SXSSFWorkbook(100);
-        try {
+        try (SXSSFWorkbook workbook = new SXSSFWorkbook(100)) {
             Sheet sheet = workbook.createSheet("users");
             String[] headers = ExportedUserRow.headersFor(locale);
 
@@ -98,13 +97,6 @@ public class ExcelUserFileCodec {
             outputStream.flush();
         } catch (IOException ex) {
             throw new FileProcessingException("errors.convert", ex);
-        } finally {
-            workbook.dispose();
-            try {
-                workbook.close();
-            } catch (IOException ex) {
-                throw new FileProcessingException("errors.convert", ex);
-            }
         }
     }
 

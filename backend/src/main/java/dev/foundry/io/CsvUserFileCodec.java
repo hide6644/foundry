@@ -5,7 +5,6 @@ import com.opencsv.CSVWriter;
 import com.opencsv.exceptions.CsvValidationException;
 import dev.foundry.exception.FileProcessingException;
 import java.io.BufferedReader;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -17,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StreamUtils;
 
 @Component
 public class CsvUserFileCodec {
@@ -62,9 +62,10 @@ public class CsvUserFileCodec {
             Locale locale,
             Consumer<Consumer<ExportedUserRow>> rowStreamer
     ) {
-        try {
-            OutputStreamWriter osw = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);
-            CSVWriter writer = new CSVWriter(osw);
+        try (OutputStreamWriter osw = new OutputStreamWriter(
+                StreamUtils.nonClosing(outputStream), StandardCharsets.UTF_8
+        );
+            CSVWriter writer = new CSVWriter(osw)) {
             writer.writeNext(ExportedUserRow.headersFor(locale), true);
             rowStreamer.accept(row -> writer.writeNext(new String[]{
                     nullToEmpty(row.username()),

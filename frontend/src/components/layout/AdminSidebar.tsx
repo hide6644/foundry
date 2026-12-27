@@ -1,17 +1,10 @@
-import { useState } from "react";
-import { RefreshCw, Shield, Users, Activity, Database } from "lucide-react";
+import { Activity, Database, Shield, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
-import { apiClient } from "../../api/client";
-import { extractApiError } from "../../api/types";
 import { cn } from "../../lib/utils";
-import { useFlashMessages } from "../common/FlashMessageContext";
-import { Button } from "../ui/Button";
 
 export function AdminSidebar() {
   const { t } = useTranslation();
-  const { pushMessage } = useFlashMessages();
-  const [reloading, setReloading] = useState(false);
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -20,23 +13,6 @@ export function AdminSidebar() {
         ? "bg-sky-100 text-sky-900"
         : "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
     );
-
-  const handleReload = async () => {
-    setReloading(true);
-    try {
-      const { data, error } = await apiClient.POST("/api/admin/reload");
-      if (error || !data) {
-        const apiError = extractApiError(error, t("messages.unexpectedError"));
-        pushMessage("error", apiError.message);
-        return;
-      }
-      pushMessage("success", data.message || t("messages.masterReloaded"));
-    } catch {
-      pushMessage("error", t("messages.unexpectedError"));
-    } finally {
-      setReloading(false);
-    }
-  };
 
   return (
     <aside
@@ -65,21 +41,6 @@ export function AdminSidebar() {
           <span>{t("nav.activeUsers")}</span>
         </NavLink>
       </nav>
-      <div className="mt-4 border-t border-slate-100 pt-4">
-        <Button
-          variant="outline"
-          size="sm"
-          className="w-full justify-start"
-          disabled={reloading}
-          onClick={() => void handleReload()}
-        >
-          <RefreshCw
-            className={cn("h-4 w-4", reloading && "animate-spin")}
-            aria-hidden="true"
-          />
-          <span>{reloading ? t("nav.reloading") : t("nav.reload")}</span>
-        </Button>
-      </div>
     </aside>
   );
 }

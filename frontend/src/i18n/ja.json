@@ -19,9 +19,7 @@
     "adminTop": "管理トップ",
     "master": "マスタメンテ",
     "users": "ユーザ一覧",
-    "activeUsers": "アクティブユーザ",
-    "reload": "マスタ再読込",
-    "reloading": "再読込中..."
+    "activeUsers": "アクティブユーザ"
   },
   "button": {
     "add": "登録",
@@ -141,7 +139,7 @@
     },
     "adminMaster": {
       "title": "マスタメンテ画面",
-      "description": "ユーザ管理とマスタ選択肢の再読込を行います。"
+      "description": "ユーザアカウントの管理および一括取込を行います。"
     },
     "adminUsers": {
       "title": "ユーザ一覧画面",
@@ -205,7 +203,6 @@
     }
   },
   "messages": {
-    "masterReloaded": "マスタを再読み込みしました。",
     "unexpectedError": "予期しないエラーが発生しました。",
     "sessionExpired": "セッションが切れました。再度ログインしてください。"
   },

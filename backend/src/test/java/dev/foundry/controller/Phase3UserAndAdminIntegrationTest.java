@@ -154,9 +154,6 @@ class Phase3UserAndAdminIntegrationTest {
         mockMvc.perform(client.apply(get("/api/admin/roles")))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(client.applyWithCsrf(post("/api/admin/reload")))
-                .andExpect(status().isForbidden());
-
         // Attempting to sneak roles/accountLocked/enabled into PUT /api/me must NOT escalate privileges
         mockMvc.perform(client.applyWithCsrf(put("/api/me"))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -446,21 +443,6 @@ class Phase3UserAndAdminIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].value").value(Role.ADMIN))
                 .andExpect(jsonPath("$[1].value").value(Role.USER));
-
-        // GET /api/admin/reload is rejected (POST only)
-        mockMvc.perform(admin.apply(get("/api/admin/reload")))
-                .andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
-
-        roleRepository.saveAndFlush(new Role("ROLE_AUDITOR", "Auditor role"));
-
-        mockMvc.perform(admin.applyWithCsrf(post("/api/admin/reload")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message").isNotEmpty());
-
-        mockMvc.perform(admin.apply(get("/api/admin/roles")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[1].value").value("ROLE_AUDITOR"));
     }
 
     private User createUser(String username, String rawPassword, String roleName) {

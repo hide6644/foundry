@@ -1,5 +1,6 @@
 package dev.foundry.io;
 
+import com.fasterxml.jackson.annotation.JsonRootName;
 import dev.foundry.exception.FileProcessingException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,11 +14,11 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StreamUtils;
 import tools.jackson.dataformat.xml.XmlFactory;
 import tools.jackson.dataformat.xml.XmlMapper;
 import tools.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import tools.jackson.dataformat.xml.annotation.JacksonXmlProperty;
-import tools.jackson.dataformat.xml.annotation.JacksonXmlRootElement;
 
 @Component
 public class XmlUserFileCodec {
@@ -60,25 +61,28 @@ public class XmlUserFileCodec {
     }
 
     public void write(OutputStream outputStream, Consumer<Consumer<ExportedUserRow>> rowStreamer) {
+        XMLStreamWriter xmlWriter = null;
         try {
+            OutputStream nonClosing = StreamUtils.nonClosing(outputStream);
             XMLOutputFactory outputFactory = XMLOutputFactory.newFactory();
-            XMLStreamWriter xmlWriter = outputFactory.createXMLStreamWriter(outputStream, StandardCharsets.UTF_8.name());
-            outputStream.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
+            xmlWriter = outputFactory.createXMLStreamWriter(nonClosing, StandardCharsets.UTF_8.name());
+            nonClosing.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
             xmlWriter.writeStartElement("users");
             xmlWriter.writeCharacters("\n");
 
+            final XMLStreamWriter activeWriter = xmlWriter;
             rowStreamer.accept(row -> {
                 try {
-                    xmlWriter.writeCharacters("  ");
-                    xmlWriter.writeStartElement("user");
-                    writeElement(xmlWriter, "username", row.username());
-                    writeElement(xmlWriter, "firstName", row.firstName());
+                    activeWriter.writeCharacters("  ");
+                    activeWriter.writeStartElement("user");
+                    writeElement(activeWriter, "username", row.username());
+                    writeElement(activeWriter, "firstName", row.firstName());
                     if (row.lastName() != null) {
-                        writeElement(xmlWriter, "lastName", row.lastName());
+                        writeElement(activeWriter, "lastName", row.lastName());
                     }
-                    writeElement(xmlWriter, "email", row.email());
-                    xmlWriter.writeEndElement();
-                    xmlWriter.writeCharacters("\n");
+                    writeElement(activeWriter, "email", row.email());
+                    activeWriter.writeEndElement();
+                    activeWriter.writeCharacters("\n");
                 } catch (XMLStreamException ex) {
                     throw new FileProcessingException("errors.convert", ex);
                 }
@@ -87,9 +91,17 @@ public class XmlUserFileCodec {
             xmlWriter.writeEndElement();
             xmlWriter.writeCharacters("\n");
             xmlWriter.flush();
-            outputStream.flush();
+            nonClosing.flush();
         } catch (IOException | XMLStreamException ex) {
             throw new FileProcessingException("errors.convert", ex);
+        } finally {
+            if (xmlWriter != null) {
+                try {
+                    xmlWriter.close();
+                } catch (XMLStreamException ex) {
+                    throw new FileProcessingException("errors.convert", ex);
+                }
+            }
         }
     }
 
@@ -109,7 +121,7 @@ public class XmlUserFileCodec {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    @JacksonXmlRootElement(localName = "users")
+    @JsonRootName("users")
     private static final class XmlImportUsers {
         @JacksonXmlElementWrapper(useWrapping = false)
         @JacksonXmlProperty(localName = "user")

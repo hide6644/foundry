@@ -19,9 +19,7 @@
     "adminTop": "Admin Top",
     "master": "Master Maintenance",
     "users": "Users",
-    "activeUsers": "Active Users",
-    "reload": "Reload Options",
-    "reloading": "Reloading..."
+    "activeUsers": "Active Users"
   },
   "button": {
     "add": "Add",
@@ -141,7 +139,7 @@
     },
     "adminMaster": {
       "title": "Master Maintenance",
-      "description": "Manage users and reload master option caches."
+      "description": "Manage and bulk-import user accounts."
     },
     "adminUsers": {
       "title": "User List",
@@ -205,7 +203,6 @@
     }
   },
   "messages": {
-    "masterReloaded": "Reloading options completed successfully.",
     "unexpectedError": "An unexpected error occurred.",
     "sessionExpired": "Your session has expired. Please sign in again."
   },

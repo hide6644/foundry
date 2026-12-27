@@ -80,7 +80,7 @@ describe("RouteGuards and layout", () => {
     const headings = await screen.findAllByRole("heading", { name: "Administration" });
     expect(headings.length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("complementary", { name: "Administration" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reload Options" })).toBeInTheDocument();
+    expect(screen.getByText("System Overview")).toBeInTheDocument();
     expect(screen.getByText("Logged in as: administrator")).toBeInTheDocument();
   });
 });

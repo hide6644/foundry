@@ -56,11 +56,10 @@ public class AdminSystemService {
         } catch (RuntimeException ex) {
             log.warn("Failed to read roles cache from Redis; falling back to DB", ex);
         }
-        return reloadRoles();
+        return loadAndCacheRoles();
     }
 
-    @Transactional(readOnly = true)
-    public List<RoleOptionResponse> reloadRoles() {
+    private List<RoleOptionResponse> loadAndCacheRoles() {
         List<RoleOptionResponse> reloaded = roleRepository.findAllByOrderByNameAsc().stream()
                 .map(role -> new RoleOptionResponse(role.getName(), role.getDescription()))
                 .toList();

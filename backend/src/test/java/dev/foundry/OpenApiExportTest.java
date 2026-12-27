@@ -51,11 +51,13 @@ class OpenApiExportTest {
                 .contains("\"/api/me\"")
                 .contains("/api/admin/users")
                 .contains("/api/admin/users/{id}")
+                .contains("/api/admin/summary")
                 .contains("/api/admin/active-users")
                 .contains("/api/admin/roles")
-                .contains("/api/admin/reload")
+                .contains("/api/admin/users/bulk-delete")
                 .contains("/api/admin/users/import")
-                .contains("/api/admin/users/export");
+                .contains("/api/admin/users/export")
+                .doesNotContain("/api/admin/reload");
 
         Path outputPath = Path.of("target", "openapi.json");
         Files.createDirectories(outputPath.getParent());

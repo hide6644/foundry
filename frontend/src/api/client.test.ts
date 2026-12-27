@@ -20,7 +20,7 @@ describe("apiClient middleware", () => {
       }),
     );
 
-    await apiClient.POST("/api/admin/reload");
+    await apiClient.POST("/api/auth/logout");
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const requestArg = fetchSpy.mock.calls[0]?.[0] as Request;

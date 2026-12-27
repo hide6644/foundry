@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   flexRender,
@@ -286,7 +286,7 @@ export function UsersListPage() {
     .filter((k) => rowSelection[k])
     .map((k) => Number(k));
 
-  const handleSearch = (e: FormEvent) => {
+  const handleSearch = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     updateParams({ username: usernameInput, email: emailInput, page: 1, size, sort });
   };
