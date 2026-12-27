@@ -55,12 +55,24 @@ describe("UsersListPage", () => {
   it("supports row actions, confirm dialog, bulk delete, sort, page size, and export modal", async () => {
     const getSpy = vi.spyOn(apiClient, "GET").mockImplementation(async (path) => {
       if (path === "/api/auth/me") {
-        return { data: adminUser, error: undefined, response: new Response(null, { status: 200 }) } as never;
+        return {
+          data: adminUser,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        } as never;
       }
       if (path === "/api/admin/users") {
-        return { data: pageData, error: undefined, response: new Response(null, { status: 200 }) } as never;
+        return {
+          data: pageData,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        } as never;
       }
-      return { data: undefined, error: undefined, response: new Response(null, { status: 404 }) } as never;
+      return {
+        data: undefined,
+        error: undefined,
+        response: new Response(null, { status: 404 }),
+      } as never;
     });
 
     const postSpy = vi.spyOn(apiClient, "POST").mockResolvedValue({
@@ -81,7 +93,10 @@ describe("UsersListPage", () => {
     expect(await screen.findByText("normaluser")).toBeInTheDocument();
 
     // Row edit link points to edit page
-    expect(screen.getByLabelText("Edit normaluser")).toHaveAttribute("href", "/admin/master/users/-2");
+    expect(screen.getByLabelText("Edit normaluser")).toHaveAttribute(
+      "href",
+      "/admin/master/users/-2",
+    );
 
     // Row delete opens ConfirmDialog; Cancel closes it without calling API
     fireEvent.click(screen.getByLabelText("Delete normaluser"));

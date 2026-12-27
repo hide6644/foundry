@@ -9,17 +9,16 @@ import dev.foundry.dto.response.AuthUserResponse;
 import dev.foundry.dto.response.CsrfTokenResponse;
 import dev.foundry.dto.response.MessageResponse;
 import dev.foundry.dto.response.TokenValidationResponse;
-import dev.foundry.security.ActiveUserTracker;
 import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.FoundryUserDetails;
 import dev.foundry.security.LoginLockoutService;
+import dev.foundry.security.SessionAuthHelper;
 import dev.foundry.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.Locale;
 import org.springframework.context.MessageSource;
@@ -32,9 +31,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,27 +45,24 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthenticationManager authenticationManager;
-    private final SecurityContextRepository securityContextRepository;
+    private final SessionAuthHelper sessionAuthHelper;
     private final FoundryRememberMeServices rememberMeServices;
     private final LoginLockoutService loginLockoutService;
-    private final ActiveUserTracker activeUserTracker;
     private final AuthService authService;
     private final MessageSource messageSource;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository,
+            SessionAuthHelper sessionAuthHelper,
             FoundryRememberMeServices rememberMeServices,
             LoginLockoutService loginLockoutService,
-            ActiveUserTracker activeUserTracker,
             AuthService authService,
             MessageSource messageSource
     ) {
         this.authenticationManager = authenticationManager;
-        this.securityContextRepository = securityContextRepository;
+        this.sessionAuthHelper = sessionAuthHelper;
         this.rememberMeServices = rememberMeServices;
         this.loginLockoutService = loginLockoutService;
-        this.activeUserTracker = activeUserTracker;
         this.authService = authService;
         this.messageSource = messageSource;
     }
@@ -108,8 +101,7 @@ public class AuthController {
         loginLockoutService.clearFailures(userDetails.getUsername());
         loginLockoutService.clearLockoutOnSuccess(userDetails.getId());
 
-        HttpSession session = establishAuthenticatedSession(authentication, request, response);
-        activeUserTracker.recordLogin(session.getId(), userDetails);
+        sessionAuthHelper.establishSession(authentication, userDetails, request, response, true);
 
         if (loginRequest.rememberMe()) {
             HttpServletRequest rememberMeRequest = new RememberMeParameterRequestWrapper(request);
@@ -126,13 +118,7 @@ public class AuthController {
             HttpServletResponse response,
             Authentication authentication
     ) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            activeUserTracker.removeSession(session.getId());
-            session.invalidate();
-        }
-        rememberMeServices.logout(request, response, authentication);
-        SecurityContextHolder.clearContext();
+        sessionAuthHelper.invalidateCurrentSession(request, response, authentication);
         return ResponseEntity.noContent().build();
     }
 
@@ -169,8 +155,7 @@ public class AuthController {
                 null,
                 userDetails.getAuthorities()
         );
-        HttpSession session = establishAuthenticatedSession(authentication, request, response);
-        activeUserTracker.recordLogin(session.getId(), userDetails);
+        sessionAuthHelper.establishSession(authentication, userDetails, request, response, true);
         return authService.getCurrentUser(userDetails.getId());
     }
 
@@ -212,20 +197,6 @@ public class AuthController {
                 locale
         );
         return new MessageResponse(message);
-    }
-
-    private HttpSession establishAuthenticatedSession(
-            Authentication authentication,
-            HttpServletRequest request,
-            HttpServletResponse response
-    ) {
-        HttpSession session = request.getSession(true);
-        request.changeSessionId();
-        SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(authentication);
-        SecurityContextHolder.setContext(context);
-        securityContextRepository.saveContext(context, request, response);
-        return request.getSession(false) != null ? request.getSession(false) : session;
     }
 
     private static final class RememberMeParameterRequestWrapper extends HttpServletRequestWrapper {

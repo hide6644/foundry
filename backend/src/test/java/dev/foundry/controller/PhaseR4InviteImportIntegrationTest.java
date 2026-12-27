@@ -289,7 +289,7 @@ class PhaseR4InviteImportIntegrationTest {
             if (!cookies.isEmpty()) {
                 builder.cookie(cookies.values().toArray(Cookie[]::new));
             }
-            return (MockMultipartHttpServletRequestBuilder) builder.header("X-XSRF-TOKEN", csrf);
+            return builder.header("X-XSRF-TOKEN", csrf);
         }
     }
 }

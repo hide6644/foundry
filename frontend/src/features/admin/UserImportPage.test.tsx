@@ -58,7 +58,9 @@ describe("UserImportPage", () => {
     fireEvent.click(screen.getByLabelText("CSV"));
 
     const fileInput = screen.getByTestId("import-file-input");
-    const bigFile = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.csv", { type: "text/csv" });
+    const bigFile = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.csv", {
+      type: "text/csv",
+    });
     fireEvent.change(fileInput, { target: { files: [bigFile] } });
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect(await screen.findByText("File size must be 2MB or less.")).toBeInTheDocument();

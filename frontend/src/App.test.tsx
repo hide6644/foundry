@@ -22,9 +22,12 @@ describe("App shell", () => {
     vi.restoreAllMocks();
     await setAppLanguage("en");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ token: "t", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" }), {
-        status: 200,
-      }),
+      new Response(
+        JSON.stringify({ token: "t", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" }),
+        {
+          status: 200,
+        },
+      ),
     );
     vi.spyOn(apiClient, "GET").mockResolvedValue({
       data: undefined,

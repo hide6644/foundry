@@ -6,7 +6,9 @@ import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { apiClient } from "../../api/client";
 import { extractApiError } from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
+import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Button } from "../../components/ui/Button";
 import {
@@ -17,7 +19,6 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { Label } from "../../components/ui/Label";
 import { applyApiFieldErrors, EMAIL_MAX_LENGTH } from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -132,31 +133,17 @@ export function ProfileEditPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                >
-                  <span>{formError}</span>
-                  {hasConflict && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setHasConflict(false);
-                        setFormError(null);
-                        void refreshUser();
-                      }}
-                    >
-                      {t("screens.profile.conflictReload")}
-                    </Button>
-                  )}
-                </div>
-              )}
+              <ConflictAlert
+                message={formError}
+                hasConflict={hasConflict}
+                onReload={() => {
+                  setHasConflict(false);
+                  setFormError(null);
+                  void refreshUser();
+                }}
+              />
 
-              <div className="space-y-1">
-                <Label htmlFor="profile-username">{t("user.username")}</Label>
+              <FormField htmlFor="profile-username" label={t("user.username")}>
                 <Input id="profile-username" value={user?.username ?? ""} readOnly disabled />
                 <div className="pt-1">
                   <Link
@@ -166,32 +153,45 @@ export function ProfileEditPage() {
                     {t("screens.profile.changePasswordLink")}
                   </Link>
                 </div>
-              </div>
+              </FormField>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="profile-first-name">{t("user.firstName")}</Label>
-                  <Input id="profile-first-name" {...register("firstName")} />
-                  {errors.firstName && (
-                    <p className="text-xs text-red-600">{errors.firstName.message}</p>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="profile-last-name">{t("user.lastName")}</Label>
-                  <Input id="profile-last-name" {...register("lastName")} />
-                  {errors.lastName && (
-                    <p className="text-xs text-red-600">{errors.lastName.message}</p>
-                  )}
-                </div>
+                <FormField
+                  htmlFor="profile-first-name"
+                  label={t("user.firstName")}
+                  error={errors.firstName?.message}
+                >
+                  <Input
+                    id="profile-first-name"
+                    {...getFormFieldAria("profile-first-name", errors.firstName?.message)}
+                    {...register("firstName")}
+                  />
+                </FormField>
+                <FormField
+                  htmlFor="profile-last-name"
+                  label={t("user.lastName")}
+                  error={errors.lastName?.message}
+                >
+                  <Input
+                    id="profile-last-name"
+                    {...getFormFieldAria("profile-last-name", errors.lastName?.message)}
+                    {...register("lastName")}
+                  />
+                </FormField>
               </div>
 
-              <div className="space-y-1">
-                <Label htmlFor="profile-email">{t("user.email")}</Label>
-                <Input id="profile-email" type="email" {...register("email")} />
-                {errors.email && (
-                  <p className="text-xs text-red-600">{errors.email.message}</p>
-                )}
-              </div>
+              <FormField
+                htmlFor="profile-email"
+                label={t("user.email")}
+                error={errors.email?.message}
+              >
+                <Input
+                  id="profile-email"
+                  type="email"
+                  {...getFormFieldAria("profile-email", errors.email?.message)}
+                  {...register("email")}
+                />
+              </FormField>
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <Button type="submit" disabled={isSubmitting}>

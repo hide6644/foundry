@@ -1,16 +1,8 @@
 import { lazy, Suspense } from "react";
 import { Route, Routes } from "react-router";
 import { LoginPage } from "../features/auth/LoginPage";
-import {
-  AdminRoute,
-  GuestRoute,
-  ProtectedRoute,
-} from "../features/auth/RouteGuards";
-import {
-  ForbiddenPage,
-  NotFoundPage,
-  ServerErrorPage,
-} from "../features/error/ErrorPage";
+import { AdminRoute, GuestRoute, ProtectedRoute } from "../features/auth/RouteGuards";
+import { ForbiddenPage, NotFoundPage, ServerErrorPage } from "../features/error/ErrorPage";
 
 const SignupPage = lazy(() =>
   import("../features/auth/SignupPage").then((m) => ({ default: m.SignupPage })),

@@ -11,12 +11,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 }
 
 export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn("border-b border-slate-100 px-6 py-4", className)}
-      {...props}
-    />
-  );
+  return <div className={cn("border-b border-slate-100 px-6 py-4", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {

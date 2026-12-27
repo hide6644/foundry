@@ -8,15 +8,13 @@ import dev.foundry.dto.response.AuthUserResponse;
 import dev.foundry.dto.response.BulkDeleteUsersResponse;
 import dev.foundry.dto.response.PagedResponse;
 import dev.foundry.dto.response.UserSummaryResponse;
-import dev.foundry.security.ActiveUserTracker;
-import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.FoundryUserDetails;
+import dev.foundry.security.SessionAuthHelper;
 import dev.foundry.service.AdminUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.Objects;
@@ -25,12 +23,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,20 +41,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
 
     private final AdminUserService adminUserService;
-    private final SecurityContextRepository securityContextRepository;
-    private final ActiveUserTracker activeUserTracker;
-    private final FoundryRememberMeServices rememberMeServices;
+    private final SessionAuthHelper sessionAuthHelper;
 
     public AdminUserController(
             AdminUserService adminUserService,
-            SecurityContextRepository securityContextRepository,
-            ActiveUserTracker activeUserTracker,
-            FoundryRememberMeServices rememberMeServices
+            SessionAuthHelper sessionAuthHelper
     ) {
         this.adminUserService = adminUserService;
-        this.securityContextRepository = securityContextRepository;
-        this.activeUserTracker = activeUserTracker;
-        this.rememberMeServices = rememberMeServices;
+        this.sessionAuthHelper = sessionAuthHelper;
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
@@ -103,21 +91,7 @@ public class AdminUserController {
         User updated = adminUserService.updateUser(id, updateRequest, locale);
 
         if (Objects.equals(currentUser.getId(), updated.getId())) {
-            FoundryUserDetails updatedPrincipal = FoundryUserDetails.from(updated);
-            Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
-                    updatedPrincipal,
-                    null,
-                    updatedPrincipal.getAuthorities()
-            );
-            SecurityContext context = SecurityContextHolder.createEmptyContext();
-            context.setAuthentication(authentication);
-            SecurityContextHolder.setContext(context);
-            securityContextRepository.saveContext(context, request, response);
-
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                activeUserTracker.recordLogin(session.getId(), updatedPrincipal);
-            }
+            sessionAuthHelper.refreshAuthenticatedPrincipal(updated, request, response);
         }
         return AuthUserResponse.from(updated);
     }
@@ -133,13 +107,7 @@ public class AdminUserController {
     ) {
         BulkDeleteUsersResponse result = adminUserService.deleteUsers(deleteRequest.userIds(), currentUser.getId());
         if (result.selfDeleted()) {
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                activeUserTracker.removeSession(session.getId());
-                session.invalidate();
-            }
-            rememberMeServices.logout(request, response, authentication);
-            SecurityContextHolder.clearContext();
+            sessionAuthHelper.invalidateCurrentSession(request, response, authentication);
         }
         return result;
     }

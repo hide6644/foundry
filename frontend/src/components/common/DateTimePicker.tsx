@@ -62,11 +62,7 @@ export function DateTimePicker({ id, value, onChange, disabled }: DateTimePicker
           </Button>
         )}
       </div>
-      {value && (
-        <p className="text-xs text-slate-500">
-          {formatDateTime(value, lang)}
-        </p>
-      )}
+      {value && <p className="text-xs text-slate-500">{formatDateTime(value, lang)}</p>}
     </div>
   );
 }

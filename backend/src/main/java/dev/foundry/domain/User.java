@@ -10,7 +10,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
@@ -20,7 +19,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "app_user")
-public class User extends BaseAuditEntity {
+public class User extends BaseSoftDeletableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,13 +55,6 @@ public class User extends BaseAuditEntity {
 
     @Column(name = "credentials_expired_date")
     private Instant credentialsExpiredDate;
-
-    @Column(name = "deleted_at")
-    private Instant deletedAt;
-
-    @Version
-    @Column(name = "version", nullable = false)
-    private Long version;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(
@@ -228,29 +220,10 @@ public class User extends BaseAuditEntity {
         this.credentialsExpiredDate = credentialsExpiredDate;
     }
 
-    public Instant getDeletedAt() {
-        return deletedAt;
-    }
-
-    public void setDeletedAt(Instant deletedAt) {
-        this.deletedAt = deletedAt;
-    }
-
-    public boolean isDeleted() {
-        return deletedAt != null;
-    }
-
+    @Override
     public void markDeleted(Instant now) {
-        this.deletedAt = now;
+        super.markDeleted(now);
         this.enabled = false;
-    }
-
-    public Long getVersion() {
-        return version;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
     }
 
     public Set<Role> getRoles() {
@@ -286,6 +259,6 @@ public class User extends BaseAuditEntity {
                 + ", email='" + email + '\''
                 + ", enabled=" + enabled
                 + ", accountLocked=" + accountLocked
-                + ", version=" + version + '}';
+                + ", version=" + getVersion() + '}';
     }
 }

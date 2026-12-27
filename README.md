@@ -96,6 +96,8 @@ pnpm dev
 
 ## 開発・テストコマンド
 
+新機能追加手順や設計規約・セキュリティチェックリストについては [DEVELOPMENT.md](./DEVELOPMENT.md) を参照してください。
+
 ```bash
 # Backend テスト（Testcontainers PostgreSQL/Redis + GreenMail）
 cd backend && mvn test
@@ -124,6 +126,7 @@ cd frontend && pnpm exec playwright test
 | `MAILPIT_SMTP_PORT` | `1025` | SMTP ポート |
 | `MAILPIT_UI_PORT` | `8025` | Mailpit Web UI ポート |
 | `SERVER_PORT` | `8080` | Backend HTTP ポート |
+| `SPRINGDOC_ENABLED` | `true` | OpenAPI (`/v3/api-docs`)・Swagger UI の有効化（本番では `false` 推奨） |
 | `APP_REMEMBER_ME_KEY` | `local-dev-change-me` | Remember-Me 署名キー（本番では必須・強固な値を設定） |
 | `APP_PASSWORD_MIN_LENGTH` | `10` | パスワード最小文字数 |
 | `APP_LOCKOUT_DURATION` | `PT15M` | 時限ロックアウト期間（ISO-8601 Duration） |

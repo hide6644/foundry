@@ -80,9 +80,7 @@ export function ActiveUsersPage() {
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {users.map((entry) => (
                     <tr key={entry.username}>
-                      <td className="px-4 py-2.5 font-medium text-slate-900">
-                        {entry.username}
-                      </td>
+                      <td className="px-4 py-2.5 font-medium text-slate-900">{entry.username}</td>
                       <td className="px-4 py-2.5 text-slate-700">
                         {entry.email && (
                           <a

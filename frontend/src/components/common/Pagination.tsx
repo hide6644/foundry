@@ -41,12 +41,7 @@ export function Pagination({
       <p className="text-sm text-slate-600">{summary}</p>
       {totalPages > 0 && (
         <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!hasPrev}
-            onClick={() => onPageChange(1)}
-          >
+          <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => onPageChange(1)}>
             {t("button.first")}
           </Button>
           <Button
@@ -91,11 +86,7 @@ export function Pagination({
   );
 }
 
-function buildPageWindow(
-  current: number,
-  totalPages: number,
-  rangeSize: number,
-): number[] {
+function buildPageWindow(current: number, totalPages: number, rangeSize: number): number[] {
   if (totalPages <= 0) {
     return [];
   }

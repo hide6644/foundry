@@ -49,7 +49,8 @@
     "noItemsFound": "検索結果は0件です。",
     "allItemsFound": "検索結果は{{total}}件です。",
     "someItemsFound": "検索結果は{{total}}件です。{{from}}件～{{to}}件目を表示しています。",
-    "pageSize": "表示件数"
+    "pageSize": "表示件数",
+    "sortBy": "{{column}} で並び替え"
   },
   "validation": {
     "required": "入力必須項目です。",

@@ -31,6 +31,7 @@ public class OpenApiConfig {
         };
     }
 
+    @SuppressWarnings("rawtypes")
     private void registerSchema(OpenAPI openApi, Class<?> type) {
         Map<String, Schema> schemas = ModelConverters.getInstance().readAll(type);
         schemas.forEach((name, schema) -> openApi.getComponents().addSchemas(name, schema));

@@ -49,7 +49,8 @@
     "noItemsFound": "No items found.",
     "allItemsFound": "{{total}} found, displaying all.",
     "someItemsFound": "{{total}} found, displaying {{from}} to {{to}}.",
-    "pageSize": "Rows per page"
+    "pageSize": "Rows per page",
+    "sortBy": "Sort by {{column}}"
   },
   "validation": {
     "required": "This field is required.",

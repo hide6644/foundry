@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 export type FlashVariant = "success" | "error" | "info";
 
@@ -47,11 +40,7 @@ export function FlashMessageProvider({ children }: { children: ReactNode }) {
     [messages, pushMessage, dismissMessage, clearMessages],
   );
 
-  return (
-    <FlashMessageContext.Provider value={value}>
-      {children}
-    </FlashMessageContext.Provider>
-  );
+  return <FlashMessageContext.Provider value={value}>{children}</FlashMessageContext.Provider>;
 }
 
 export function useFlashMessages(): FlashMessageContextValue {

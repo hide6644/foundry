@@ -17,6 +17,7 @@ import {
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
 import { getAppLanguage } from "../../i18n";
+import { downloadText } from "../../lib/download";
 
 type ImportFileType = "XML" | "EXCEL" | "CSV";
 
@@ -93,7 +94,10 @@ export function UserImportPage() {
 
       const result = body as UserImportResult;
       if (result.successCount > 0) {
-        pushMessage("success", t("screens.adminUserImport.successCount", { count: result.successCount }));
+        pushMessage(
+          "success",
+          t("screens.adminUserImport.successCount", { count: result.successCount }),
+        );
       }
       if (result.errors.length > 0) {
         setImportErrors(result.errors);
@@ -128,15 +132,7 @@ export function UserImportPage() {
 `;
 
   const downloadSample = (filename: string, content: string, contentType: string) => {
-    const blob = new Blob([content], { type: contentType });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadText(filename, content, contentType);
   };
 
   return (
@@ -211,7 +207,9 @@ export function UserImportPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => downloadSample("users-import-sample.csv", csvSample, "text/csv;charset=utf-8")}
+                    onClick={() =>
+                      downloadSample("users-import-sample.csv", csvSample, "text/csv;charset=utf-8")
+                    }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t("screens.adminUserImport.sampleDownloadCsv")}</span>
@@ -220,7 +218,13 @@ export function UserImportPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => downloadSample("users-import-sample.xml", xmlSample, "application/xml;charset=utf-8")}
+                    onClick={() =>
+                      downloadSample(
+                        "users-import-sample.xml",
+                        xmlSample,
+                        "application/xml;charset=utf-8",
+                      )
+                    }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t("screens.adminUserImport.sampleDownloadXml")}</span>
@@ -276,9 +280,7 @@ export function UserImportPage() {
             <CardContent>
               <div className="overflow-x-auto rounded-md border border-red-200">
                 <table className="min-w-full divide-y divide-red-200 text-sm">
-                  <caption className="sr-only">
-                    {t("screens.adminUserImport.errorCaption")}
-                  </caption>
+                  <caption className="sr-only">{t("screens.adminUserImport.errorCaption")}</caption>
                   <thead className="bg-red-50">
                     <tr>
                       <th className="px-4 py-2 text-left font-semibold text-red-900">

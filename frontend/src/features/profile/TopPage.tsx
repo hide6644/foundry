@@ -77,9 +77,7 @@ export function TopPage() {
                 <Shield className="mt-0.5 h-5 w-5 text-sky-700" aria-hidden="true" />
                 <div>
                   <h3 className="font-semibold text-slate-900">{t("nav.admin")}</h3>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {t("screens.adminTop.description")}
-                  </p>
+                  <p className="mt-1 text-xs text-slate-600">{t("screens.adminTop.description")}</p>
                 </div>
               </Link>
             </>

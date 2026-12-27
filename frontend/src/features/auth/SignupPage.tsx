@@ -6,7 +6,9 @@ import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { apiClient } from "../../api/client";
 import { extractApiError } from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
+import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Button } from "../../components/ui/Button";
 import {
@@ -17,7 +19,6 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { Label } from "../../components/ui/Label";
 import {
   applyApiFieldErrors,
   EMAIL_MAX_LENGTH,
@@ -157,74 +158,90 @@ export function SignupPage() {
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-                {formError && (
-                  <div
-                    role="alert"
-                    className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                  >
-                    {formError}
-                  </div>
-                )}
+                <ConflictAlert message={formError} />
 
-                <div className="space-y-1">
-                  <Label htmlFor="signup-username">{t("user.username")}</Label>
-                  <Input id="signup-username" autoComplete="username" {...register("username")} />
-                  {errors.username && (
-                    <p className="text-xs text-red-600">{errors.username.message}</p>
-                  )}
-                </div>
+                <FormField
+                  htmlFor="signup-username"
+                  label={t("user.username")}
+                  error={errors.username?.message}
+                >
+                  <Input
+                    id="signup-username"
+                    autoComplete="username"
+                    {...getFormFieldAria("signup-username", errors.username?.message)}
+                    {...register("username")}
+                  />
+                </FormField>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="signup-password">{t("user.password")}</Label>
+                  <FormField
+                    htmlFor="signup-password"
+                    label={t("user.password")}
+                    error={errors.password?.message}
+                  >
                     <Input
                       id="signup-password"
                       type="password"
                       autoComplete="new-password"
+                      {...getFormFieldAria("signup-password", errors.password?.message)}
                       {...register("password")}
                     />
-                    {errors.password && (
-                      <p className="text-xs text-red-600">{errors.password.message}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="signup-confirm-password">{t("user.confirmPassword")}</Label>
+                  </FormField>
+                  <FormField
+                    htmlFor="signup-confirm-password"
+                    label={t("user.confirmPassword")}
+                    error={errors.confirmPassword?.message}
+                  >
                     <Input
                       id="signup-confirm-password"
                       type="password"
                       autoComplete="new-password"
+                      {...getFormFieldAria(
+                        "signup-confirm-password",
+                        errors.confirmPassword?.message,
+                      )}
                       {...register("confirmPassword")}
                     />
-                    {errors.confirmPassword && (
-                      <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>
-                    )}
-                  </div>
+                  </FormField>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="signup-first-name">{t("user.firstName")}</Label>
-                    <Input id="signup-first-name" {...register("firstName")} />
-                    {errors.firstName && (
-                      <p className="text-xs text-red-600">{errors.firstName.message}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="signup-last-name">{t("user.lastName")}</Label>
-                    <Input id="signup-last-name" {...register("lastName")} />
-                    {errors.lastName && (
-                      <p className="text-xs text-red-600">{errors.lastName.message}</p>
-                    )}
-                  </div>
+                  <FormField
+                    htmlFor="signup-first-name"
+                    label={t("user.firstName")}
+                    error={errors.firstName?.message}
+                  >
+                    <Input
+                      id="signup-first-name"
+                      {...getFormFieldAria("signup-first-name", errors.firstName?.message)}
+                      {...register("firstName")}
+                    />
+                  </FormField>
+                  <FormField
+                    htmlFor="signup-last-name"
+                    label={t("user.lastName")}
+                    error={errors.lastName?.message}
+                  >
+                    <Input
+                      id="signup-last-name"
+                      {...getFormFieldAria("signup-last-name", errors.lastName?.message)}
+                      {...register("lastName")}
+                    />
+                  </FormField>
                 </div>
 
-                <div className="space-y-1">
-                  <Label htmlFor="signup-email">{t("user.email")}</Label>
-                  <Input id="signup-email" type="email" {...register("email")} />
-                  {errors.email && (
-                    <p className="text-xs text-red-600">{errors.email.message}</p>
-                  )}
-                </div>
+                <FormField
+                  htmlFor="signup-email"
+                  label={t("user.email")}
+                  error={errors.email?.message}
+                >
+                  <Input
+                    id="signup-email"
+                    type="email"
+                    {...getFormFieldAria("signup-email", errors.email?.message)}
+                    {...register("email")}
+                  />
+                </FormField>
 
                 <div className="flex flex-wrap items-center gap-2 pt-2">
                   <Button type="submit" disabled={isSubmitting}>

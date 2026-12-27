@@ -16,6 +16,7 @@ import dev.foundry.exception.OptimisticLockConflictException;
 import dev.foundry.exception.ResourceNotFoundException;
 import dev.foundry.mail.MailService;
 import dev.foundry.repository.AuthTokenRepository;
+import dev.foundry.repository.PageRequestHelper;
 import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.repository.UserSpecifications;
@@ -31,9 +32,7 @@ import java.util.Objects;
 import java.util.Set;
 import org.springframework.context.MessageSource;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 import org.springframework.stereotype.Service;
@@ -89,22 +88,9 @@ public class AdminUserService {
             int size,
             String sort
     ) {
-        int safePage = Math.max(page, 1);
-        int safeSize = Math.min(Math.max(size, 1), 100);
-        Pageable pageable = PageRequest.of(safePage - 1, safeSize, parseSort(sort));
-
+        Pageable pageable = PageRequestHelper.toPageable(page, size, sort, ALLOWED_SORT_FIELDS, "username");
         Page<User> result = userRepository.findAll(UserSpecifications.withFilters(username, email), pageable);
-        List<UserSummaryResponse> items = result.getContent().stream()
-                .map(UserSummaryResponse::from)
-                .toList();
-
-        return new PagedResponse<>(
-                items,
-                safePage,
-                safeSize,
-                result.getTotalElements(),
-                result.getTotalPages()
-        );
+        return PagedResponse.from(result, UserSummaryResponse::from);
     }
 
     @Transactional(readOnly = true)
@@ -236,21 +222,6 @@ public class AdminUserService {
             fieldErrors.add(new FieldErrorDetail("roles", "ROLE_NOT_FOUND", roleNotFound));
         }
         return roles;
-    }
-
-    private Sort parseSort(String sortParam) {
-        if (sortParam == null || sortParam.isBlank()) {
-            return Sort.by(Sort.Direction.ASC, "username");
-        }
-        String[] parts = sortParam.split(",");
-        String property = parts[0].trim();
-        if (!ALLOWED_SORT_FIELDS.contains(property)) {
-            property = "username";
-        }
-        Sort.Direction direction = parts.length > 1 && "desc".equalsIgnoreCase(parts[1].trim())
-                ? Sort.Direction.DESC
-                : Sort.Direction.ASC;
-        return Sort.by(direction, property);
     }
 
     private String trimToNull(String value) {

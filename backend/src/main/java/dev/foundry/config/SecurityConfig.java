@@ -63,7 +63,9 @@ public class SecurityConfig {
 
     @Bean
     public FoundryPersistentTokenRepository persistentTokenRepository(DataSource dataSource) {
-        return new FoundryPersistentTokenRepository(dataSource);
+        FoundryPersistentTokenRepository repository = new FoundryPersistentTokenRepository();
+        repository.setDataSource(dataSource);
+        return repository;
     }
 
     @Bean

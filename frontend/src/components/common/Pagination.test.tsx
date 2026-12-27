@@ -10,13 +10,7 @@ describe("Pagination", () => {
 
   it("renders zero items summary without page links", () => {
     render(
-      <Pagination
-        page={1}
-        size={5}
-        totalElements={0}
-        totalPages={0}
-        onPageChange={vi.fn()}
-      />,
+      <Pagination page={1} size={5} totalElements={0} totalPages={0} onPageChange={vi.fn()} />,
     );
     expect(screen.getByText("No items found.")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();

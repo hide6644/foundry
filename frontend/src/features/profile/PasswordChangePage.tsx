@@ -141,9 +141,7 @@ export function PasswordChangePage() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="change-new-password">
-                  {t("auth.passwordChange.newPassword")}
-                </Label>
+                <Label htmlFor="change-new-password">{t("auth.passwordChange.newPassword")}</Label>
                 <Input
                   id="change-new-password"
                   type="password"
