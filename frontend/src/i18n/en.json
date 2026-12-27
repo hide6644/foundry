@@ -1,0 +1,209 @@
+{
+  "app": {
+    "name": "Foundry",
+    "copyright": "© {{year}} Foundry",
+    "loggedInAs": "Logged in as: {{username}}",
+    "loading": "Loading..."
+  },
+  "lang": {
+    "switchToEn": "English",
+    "switchToJa": "日本語",
+    "label": "Language"
+  },
+  "nav": {
+    "login": "Login",
+    "top": "Top",
+    "profile": "User Profile",
+    "logout": "Logout",
+    "admin": "Administration",
+    "adminTop": "Admin Top",
+    "master": "Master Maintenance",
+    "users": "Users",
+    "activeUsers": "Active Users",
+    "reload": "Reload Options",
+    "reloading": "Reloading..."
+  },
+  "button": {
+    "add": "Add",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "back": "Back",
+    "reset": "Reset",
+    "search": "Search",
+    "clear": "Clear",
+    "confirm": "Confirm",
+    "upload": "Upload",
+    "download": "Download",
+    "login": "Login",
+    "browse": "Browse",
+    "close": "Close",
+    "refresh": "Refresh",
+    "first": "First",
+    "previous": "Previous",
+    "next": "Next",
+    "last": "Last",
+    "goHome": "Back to Top",
+    "goLogin": "Go to Login"
+  },
+  "paging": {
+    "noItemsFound": "No items found.",
+    "allItemsFound": "{{total}} found, displaying all.",
+    "someItemsFound": "{{total}} found, displaying {{from}} to {{to}}."
+  },
+  "validation": {
+    "required": "This field is required.",
+    "basicLatin": "Must contain basic latin characters only.",
+    "minLength": "Must be at least {{min}} characters.",
+    "maxLength": "Must be at most {{max}} characters.",
+    "email": "Please enter a valid email address.",
+    "passwordMismatch": "Must match the password.",
+    "selectAtLeastOneRole": "Please select at least one role.",
+    "fileRequired": "Please select a file to upload.",
+    "fileTooLarge": "File size must be 2MB or less."
+  },
+  "user": {
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "email": "E-Mail",
+    "enabled": "Enabled",
+    "accountLocked": "Locked",
+    "accountExpiredDate": "Account Expire Date",
+    "credentialsExpiredDate": "Password Expire Date",
+    "roles": "Current Roles",
+    "status": "Status",
+    "active": "Active",
+    "disabled": "Disabled",
+    "locked": "Locked"
+  },
+  "auth": {
+    "login": {
+      "title": "Login",
+      "heading": "Sign in to Foundry",
+      "rememberMe": "Remember Me",
+      "forgotPassword": "Forgot your password?",
+      "forgotPasswordUsernameRequired": "Please enter your username first.",
+      "signupLink": "Create an account"
+    },
+    "signup": {
+      "title": "Sign Up",
+      "heading": "New User Registration",
+      "description": "Please enter your personal information to create an account."
+    },
+    "verify": {
+      "title": "Email Verification",
+      "heading": "Completing Registration",
+      "success": "You have successfully registered.",
+      "invalidToken": "Sign Up token is not valid or has expired."
+    },
+    "passwordReset": {
+      "title": "Reset Password",
+      "heading": "Reset Your Password",
+      "description": "You have requested a password reset. Please enter your new password.",
+      "invalidToken": "Password reset token is not valid or has expired."
+    },
+    "passwordChange": {
+      "title": "Change Password",
+      "heading": "Update Your Password",
+      "description": "Please enter your current password and new password.",
+      "currentPassword": "Current Password",
+      "newPassword": "New Password",
+      "confirmPassword": "Confirm Password"
+    }
+  },
+  "screens": {
+    "top": {
+      "title": "Top",
+      "welcome": "Welcome, {{name}}.",
+      "description": "Use the navigation bar above to manage your profile or open administration menus."
+    },
+    "profile": {
+      "title": "User Profile",
+      "description": "Update your personal information.",
+      "updated": "Your profile has been updated.",
+      "changePasswordLink": "Change Password",
+      "conflictReload": "Reload latest"
+    },
+    "adminTop": {
+      "title": "Administration",
+      "description": "Select an administration tool from the sidebar or quick links below."
+    },
+    "adminMaster": {
+      "title": "Master Maintenance",
+      "description": "Manage users and reload master option caches."
+    },
+    "adminUsers": {
+      "title": "User List",
+      "description": "Search, create, edit, delete, import, and export user accounts.",
+      "selectAll": "Select all users",
+      "selectRow": "Select {{username}}",
+      "chooseOne": "Please select a user.",
+      "chooseOnlyOne": "Please select only one user to edit.",
+      "confirmDelete": "Delete {{count}} selected user(s)?",
+      "deleted": "Deleted {{count}} user(s).",
+      "selfDeleted": "Your account has been deleted and you have been signed out.",
+      "exportTitle": "Export Users",
+      "exportDescription": "Choose a file format to download all users (passwords are excluded).",
+      "formatXml": "XML",
+      "formatXlsx": "Excel (XLSX)",
+      "formatCsv": "CSV"
+    },
+    "adminUserNew": {
+      "title": "New User",
+      "description": "Register a new user account as an administrator.",
+      "created": "User has been registered."
+    },
+    "adminUserEdit": {
+      "title": "Edit User",
+      "description": "Update user details, status flags, expiration dates, and roles.",
+      "updated": "User has been updated.",
+      "accountSettings": "Account Settings",
+      "assignRoles": "Assign Roles"
+    },
+    "adminUserImport": {
+      "title": "Import Users",
+      "description": "Upload CSV, Excel, or XML files (max 2MB) to bulk register users.",
+      "fileType": "File Format",
+      "file": "File",
+      "noFileSelected": "No file selected",
+      "successCount": "{{count}} user(s) imported.",
+      "partialError": "Some rows could not be imported. Please check the errors below.",
+      "errorCaption": "Import Errors",
+      "rowNo": "Row No.",
+      "fieldName": "Field Name",
+      "message": "Message"
+    },
+    "activeUsers": {
+      "title": "Active Users",
+      "description": "View currently authenticated users across active Redis sessions.",
+      "count": "{{count}} active user(s)",
+      "empty": "No active users."
+    }
+  },
+  "messages": {
+    "masterReloaded": "Reloading options completed successfully.",
+    "unexpectedError": "An unexpected error occurred.",
+    "sessionExpired": "Your session has expired. Please sign in again."
+  },
+  "error": {
+    "403": {
+      "code": "403",
+      "title": "Access Denied",
+      "heading": "Your current role does not allow you to view this page."
+    },
+    "404": {
+      "code": "404",
+      "title": "Page Not Found",
+      "heading": "The page you requested was not found."
+    },
+    "500": {
+      "code": "500",
+      "title": "An Error Has Occurred",
+      "heading": "Something went wrong. Please try again later."
+    }
+  }
+}

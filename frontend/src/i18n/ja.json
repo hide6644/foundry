@@ -1,0 +1,209 @@
+{
+  "app": {
+    "name": "Foundry",
+    "copyright": "© {{year}} Foundry",
+    "loggedInAs": "ログイン中: {{username}}",
+    "loading": "読み込み中..."
+  },
+  "lang": {
+    "switchToEn": "English",
+    "switchToJa": "日本語",
+    "label": "言語"
+  },
+  "nav": {
+    "login": "ログイン",
+    "top": "トップ画面",
+    "profile": "ユーザ情報",
+    "logout": "ログアウト",
+    "admin": "管理",
+    "adminTop": "管理トップ",
+    "master": "マスタメンテ",
+    "users": "ユーザ一覧",
+    "activeUsers": "アクティブユーザ",
+    "reload": "マスタ再読込",
+    "reloading": "再読込中..."
+  },
+  "button": {
+    "add": "登録",
+    "edit": "更新",
+    "delete": "削除",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "back": "戻る",
+    "reset": "リセット",
+    "search": "検索",
+    "clear": "クリア",
+    "confirm": "確認",
+    "upload": "取込",
+    "download": "出力",
+    "login": "ログイン",
+    "browse": "参照",
+    "close": "閉じる",
+    "refresh": "再読込",
+    "first": "最初",
+    "previous": "前",
+    "next": "次",
+    "last": "最後",
+    "goHome": "トップ画面へ戻る",
+    "goLogin": "ログイン画面へ"
+  },
+  "paging": {
+    "noItemsFound": "検索結果は0件です。",
+    "allItemsFound": "検索結果は{{total}}件です。",
+    "someItemsFound": "検索結果は{{total}}件です。{{from}}件～{{to}}件目を表示しています。"
+  },
+  "validation": {
+    "required": "入力必須項目です。",
+    "basicLatin": "半角英数記号で入力してください。",
+    "minLength": "{{min}}文字以上で入力してください。",
+    "maxLength": "{{max}}文字以下で入力してください。",
+    "email": "正しいメールアドレス形式で入力してください。",
+    "passwordMismatch": "パスワードと同じ文字を入力してください。",
+    "selectAtLeastOneRole": "権限を1つ以上選択してください。",
+    "fileRequired": "ファイルを選択してください。",
+    "fileTooLarge": "2MB以下のファイルを選択してください。"
+  },
+  "user": {
+    "username": "ユーザ名",
+    "password": "パスワード",
+    "confirmPassword": "パスワード(確認用)",
+    "firstName": "名前",
+    "lastName": "名字",
+    "email": "ｅメール",
+    "enabled": "有効",
+    "accountLocked": "ロックアウト",
+    "accountExpiredDate": "アカウント有効期限日時",
+    "credentialsExpiredDate": "パスワード有効期限日時",
+    "roles": "権限",
+    "status": "状態",
+    "active": "有効",
+    "disabled": "無効",
+    "locked": "ロック中"
+  },
+  "auth": {
+    "login": {
+      "title": "ログイン画面",
+      "heading": "Foundry にログイン",
+      "rememberMe": "ログイン状態を保持する",
+      "forgotPassword": "パスワードをお忘れですか？",
+      "forgotPasswordUsernameRequired": "先にユーザ名を入力してください。",
+      "signupLink": "新規ユーザ登録はこちら"
+    },
+    "signup": {
+      "title": "ユーザ登録画面",
+      "heading": "新規ユーザ登録",
+      "description": "あなたの個人情報を記入してください。"
+    },
+    "verify": {
+      "title": "本登録確認",
+      "heading": "ユーザ登録を完了しています",
+      "success": "ユーザの登録が完了しました。",
+      "invalidToken": "不正または期限切れのユーザ登録リクエストです。"
+    },
+    "passwordReset": {
+      "title": "パスワード再設定",
+      "heading": "パスワードの初期化",
+      "description": "パスワードを初期化します。新しいパスワードを入力してください。",
+      "invalidToken": "不正または期限切れのパスワード変更リクエストです。"
+    },
+    "passwordChange": {
+      "title": "パスワード変更画面",
+      "heading": "パスワード変更",
+      "description": "現在のパスワードと新しいパスワードを入力してください。",
+      "currentPassword": "現在のパスワード",
+      "newPassword": "新しいパスワード",
+      "confirmPassword": "パスワード(確認用)"
+    }
+  },
+  "screens": {
+    "top": {
+      "title": "トップ画面",
+      "welcome": "ようこそ、{{name}} さん。",
+      "description": "上部のナビゲーションバーからプロフィール編集や管理メニューへ移動できます。"
+    },
+    "profile": {
+      "title": "ユーザ表示画面",
+      "description": "各項目に記入してプロフィールを更新してください。",
+      "updated": "プロフィールを更新しました。",
+      "changePasswordLink": "パスワード変更",
+      "conflictReload": "最新情報を再読込"
+    },
+    "adminTop": {
+      "title": "管理トップ画面",
+      "description": "サイドバーまたは下のリンクから管理機能を選択してください。"
+    },
+    "adminMaster": {
+      "title": "マスタメンテ画面",
+      "description": "ユーザ管理とマスタ選択肢の再読込を行います。"
+    },
+    "adminUsers": {
+      "title": "ユーザ一覧画面",
+      "description": "ユーザアカウントの検索・登録・編集・削除・一括入出力を行います。",
+      "selectAll": "全ユーザを選択",
+      "selectRow": "{{username}} を選択",
+      "chooseOne": "ユーザを選択してください。",
+      "chooseOnlyOne": "更新対象は1件のみ選択してください。",
+      "confirmDelete": "選択した {{count}} 件のユーザを削除しますか？",
+      "deleted": "{{count}} 件のユーザを削除しました。",
+      "selfDeleted": "自身のアカウントが削除されたため、ログアウトしました。",
+      "exportTitle": "ユーザ出力",
+      "exportDescription": "全ユーザを出力するファイル形式を選択してください（パスワードは含まれません）。",
+      "formatXml": "XML",
+      "formatXlsx": "Excel (XLSX)",
+      "formatCsv": "CSV"
+    },
+    "adminUserNew": {
+      "title": "ユーザ新規登録",
+      "description": "管理者として新しいユーザを登録します。",
+      "created": "ユーザを登録しました。"
+    },
+    "adminUserEdit": {
+      "title": "ユーザ編集",
+      "description": "ユーザ情報・状態フラグ・有効期限・権限を更新します。",
+      "updated": "ユーザを更新しました。",
+      "accountSettings": "ユーザの設定",
+      "assignRoles": "ユーザの権限"
+    },
+    "adminUserImport": {
+      "title": "ユーザ取込画面",
+      "description": "CSV・Excel・XML ファイル（2MB以下）からユーザを一括登録します。",
+      "fileType": "取込ファイル形式",
+      "file": "取込ファイル",
+      "noFileSelected": "ファイルが選択されていません",
+      "successCount": "{{count}}件取り込みました。",
+      "partialError": "一部の行を取り込めませんでした。下のエラー一覧を確認してください。",
+      "errorCaption": "エラー一覧",
+      "rowNo": "行番号",
+      "fieldName": "項目名",
+      "message": "メッセージ"
+    },
+    "activeUsers": {
+      "title": "アクティブユーザ一覧画面",
+      "description": "Redis セッション上の現在のログインユーザ一覧です。",
+      "count": "{{count}} 人のアクティブユーザ",
+      "empty": "アクティブユーザはいません。"
+    }
+  },
+  "messages": {
+    "masterReloaded": "マスタを再読み込みしました。",
+    "unexpectedError": "予期しないエラーが発生しました。",
+    "sessionExpired": "セッションが切れました。再度ログインしてください。"
+  },
+  "error": {
+    "403": {
+      "code": "403",
+      "title": "アクセス拒否",
+      "heading": "アクセスする権限がありません。"
+    },
+    "404": {
+      "code": "404",
+      "title": "ページが見つかりません",
+      "heading": "ページが見つかりません。"
+    },
+    "500": {
+      "code": "500",
+      "title": "例外が発生しました",
+      "heading": "予期しないエラーが発生しました。しばらくしてから再度お試しください。"
+    }
+  }
+}

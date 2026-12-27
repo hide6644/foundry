@@ -1,0 +1,41 @@
+# Backend
+backend/target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# pnpm local store fallback (if sandboxed)
+.pnpm-store/
+
+# VS Code extension scratch
+.github/modernize/
+
+# Playwright cache / reports
+frontend/blob-report/
+frontend/playwright/.cache/
+
+# Docs (specs / blog drafts)
+docs/
+AGENTS.md
