@@ -1,13 +1,17 @@
 package dev.foundry.io;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.foundry.exception.FileProcessingException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLOutputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamWriter;
 import org.springframework.stereotype.Component;
 import tools.jackson.dataformat.xml.XmlFactory;
 import tools.jackson.dataformat.xml.XmlMapper;
@@ -44,7 +48,6 @@ public class XmlUserFileCodec {
                 rows.add(new ImportedUserRow(
                         rowNo++,
                         trimToNull(item.username),
-                        trimToNull(item.password),
                         trimToNull(item.firstName),
                         trimToNull(item.lastName),
                         trimToNull(item.email)
@@ -56,17 +59,46 @@ public class XmlUserFileCodec {
         }
     }
 
-    public byte[] write(List<ExportedUserRow> rows) {
+    public void write(OutputStream outputStream, Consumer<Consumer<ExportedUserRow>> rowStreamer) {
         try {
-            List<XmlExportUser> exportUsers = rows.stream()
-                    .map(row -> new XmlExportUser(row.username(), row.firstName(), row.lastName(), row.email()))
-                    .toList();
-            String xmlBody = xmlMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(new XmlExportUsers(exportUsers));
-            return (XML_DECLARATION + xmlBody).getBytes(StandardCharsets.UTF_8);
-        } catch (RuntimeException ex) {
+            XMLOutputFactory outputFactory = XMLOutputFactory.newFactory();
+            XMLStreamWriter xmlWriter = outputFactory.createXMLStreamWriter(outputStream, StandardCharsets.UTF_8.name());
+            outputStream.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
+            xmlWriter.writeStartElement("users");
+            xmlWriter.writeCharacters("\n");
+
+            rowStreamer.accept(row -> {
+                try {
+                    xmlWriter.writeCharacters("  ");
+                    xmlWriter.writeStartElement("user");
+                    writeElement(xmlWriter, "username", row.username());
+                    writeElement(xmlWriter, "firstName", row.firstName());
+                    if (row.lastName() != null) {
+                        writeElement(xmlWriter, "lastName", row.lastName());
+                    }
+                    writeElement(xmlWriter, "email", row.email());
+                    xmlWriter.writeEndElement();
+                    xmlWriter.writeCharacters("\n");
+                } catch (XMLStreamException ex) {
+                    throw new FileProcessingException("errors.convert", ex);
+                }
+            });
+
+            xmlWriter.writeEndElement();
+            xmlWriter.writeCharacters("\n");
+            xmlWriter.flush();
+            outputStream.flush();
+        } catch (IOException | XMLStreamException ex) {
             throw new FileProcessingException("errors.convert", ex);
         }
+    }
+
+    private void writeElement(XMLStreamWriter xmlWriter, String name, String value) throws XMLStreamException {
+        xmlWriter.writeStartElement(name);
+        if (value != null) {
+            xmlWriter.writeCharacters(value);
+        }
+        xmlWriter.writeEndElement();
     }
 
     private String trimToNull(String value) {
@@ -86,25 +118,8 @@ public class XmlUserFileCodec {
 
     private static final class XmlImportUser {
         public String username;
-        public String password;
         public String firstName;
         public String lastName;
         public String email;
-    }
-
-    @JacksonXmlRootElement(localName = "users")
-    private record XmlExportUsers(
-            @JacksonXmlElementWrapper(useWrapping = false)
-            @JacksonXmlProperty(localName = "user")
-            List<XmlExportUser> users
-    ) {
-    }
-
-    private record XmlExportUser(
-            @JsonProperty("username") String username,
-            @JsonProperty("firstName") String firstName,
-            @JsonProperty("lastName") String lastName,
-            @JsonProperty("email") String email
-    ) {
     }
 }

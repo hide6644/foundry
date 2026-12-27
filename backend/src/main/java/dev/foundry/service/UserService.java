@@ -27,7 +27,7 @@ public class UserService {
 
     @Transactional
     public User updateSelfProfile(Long currentUserId, SelfProfileUpdateRequest request, Locale locale) {
-        User user = userRepository.findById(currentUserId)
+        User user = userRepository.findByIdAndDeletedAtIsNull(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("errors.notFound"));
 
         if (!Objects.equals(user.getVersion(), request.version())) {
@@ -37,9 +37,7 @@ public class UserService {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(normalizedEmail, currentUserId)) {
             String validationMessage = messageSource.getMessage("errors.validation", null, "Validation failed.", locale);
-            String alreadyInUse = locale.getLanguage().equals(Locale.JAPANESE.getLanguage())
-                    ? "既に使われています。"
-                    : "already in use";
+            String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
             throw new ApiValidationException(
                     validationMessage,
                     List.of(new FieldErrorDetail("email", "UNIQUE_KEY", alreadyInUse))

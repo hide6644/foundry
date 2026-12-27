@@ -5,8 +5,6 @@ import dev.foundry.domain.User;
 import freemarker.template.Configuration;
 import freemarker.template.Template;
 import freemarker.template.TemplateException;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.net.URLEncoder;
@@ -15,25 +13,23 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.context.MessageSource;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 @Service
 public class MailService {
 
-    private final JavaMailSender mailSender;
+    private final MailDispatcher mailDispatcher;
     private final Configuration freemarkerConfig;
     private final MessageSource messageSource;
     private final AppProperties appProperties;
 
     public MailService(
-            JavaMailSender mailSender,
+            MailDispatcher mailDispatcher,
             Configuration freemarkerConfig,
             MessageSource messageSource,
             AppProperties appProperties
     ) {
-        this.mailSender = mailSender;
+        this.mailDispatcher = mailDispatcher;
         this.freemarkerConfig = freemarkerConfig;
         this.messageSource = messageSource;
         this.appProperties = appProperties;
@@ -58,6 +54,18 @@ public class MailService {
                 "mail/accountCreated.ftl",
                 "userSaveForm.email.subject",
                 "userSaveForm.email.message",
+                url,
+                locale
+        );
+    }
+
+    public void sendImportedUserInvitationMail(User user, String rawToken, Locale locale) {
+        String url = buildActionUrl("/password-reset", user.getUsername(), rawToken);
+        sendTemplatedMail(
+                user,
+                "mail/accountCreated.ftl",
+                "userImport.invite.email.subject",
+                "userImport.invite.email.message",
                 url,
                 locale
         );
@@ -105,7 +113,7 @@ public class MailService {
         model.put("url", url);
 
         String body = renderTemplate(templatePath, model);
-        sendMimeMessage(user.getEmail(), subject, body);
+        mailDispatcher.dispatch(new MailMessage(user.getEmail(), subject, body));
     }
 
     private String renderTemplate(String templatePath, Map<String, Object> model) {
@@ -116,20 +124,6 @@ public class MailService {
             return writer.toString();
         } catch (IOException | TemplateException ex) {
             throw new IllegalStateException("Failed to render email template: " + templatePath, ex);
-        }
-    }
-
-    private void sendMimeMessage(String to, String subject, String body) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, StandardCharsets.UTF_8.name());
-            helper.setFrom(appProperties.mail().from());
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, false);
-            mailSender.send(message);
-        } catch (MessagingException ex) {
-            throw new IllegalStateException("Failed to send email to " + to, ex);
         }
     }
 

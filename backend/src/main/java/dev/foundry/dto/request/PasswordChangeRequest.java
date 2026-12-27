@@ -1,29 +1,33 @@
 package dev.foundry.dto.request;
 
-import dev.foundry.validation.CompareStrings;
-import dev.foundry.validation.StringComparisonMode;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import dev.foundry.validation.StrongPassword;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.Objects;
 
-@CompareStrings(
-        propertyNames = {"confirmPassword", "newPassword"},
-        comparisonMode = StringComparisonMode.EQUAL,
-        message = "{common.validator.constraints.ConfirmPassword.message}"
-)
 @Schema(description = "Password change request payload (authenticated user)")
 public record PasswordChangeRequest(
         @NotBlank
-        @Size(min = 6, max = 80)
+        @Size(max = 80)
         @Schema(description = "Current password", requiredMode = Schema.RequiredMode.REQUIRED)
         String currentPassword,
         @NotBlank
-        @Size(min = 6, max = 80)
-        @Schema(description = "New password (6-80 characters)", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(min = 10, max = 80)
+        @StrongPassword
+        @Schema(description = "New password (10-80 characters, not commonly weak)", requiredMode = Schema.RequiredMode.REQUIRED)
         String newPassword,
         @NotBlank
         @Size(max = 80)
         @Schema(description = "Confirmation password matching newPassword", requiredMode = Schema.RequiredMode.REQUIRED)
         String confirmPassword
 ) {
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "{foundry.validation.ConfirmPassword.message}")
+    public boolean isConfirmPasswordValid() {
+        return Objects.equals(newPassword, confirmPassword);
+    }
 }

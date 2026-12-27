@@ -20,7 +20,7 @@ public record AdminUserUpdateRequest(
         String lastName,
         @NotBlank
         @Email
-        @Size(max = 64)
+        @Size(max = 255)
         @Schema(description = "Email address", requiredMode = Schema.RequiredMode.REQUIRED)
         String email,
         @Schema(description = "Whether the account is enabled", requiredMode = Schema.RequiredMode.REQUIRED)

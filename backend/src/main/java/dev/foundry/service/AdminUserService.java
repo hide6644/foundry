@@ -1,5 +1,6 @@
 package dev.foundry.service;
 
+import dev.foundry.domain.AuthToken;
 import dev.foundry.domain.AuthTokenType;
 import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
@@ -14,12 +15,14 @@ import dev.foundry.exception.ApiValidationException;
 import dev.foundry.exception.OptimisticLockConflictException;
 import dev.foundry.exception.ResourceNotFoundException;
 import dev.foundry.mail.MailService;
+import dev.foundry.repository.AuthTokenRepository;
 import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.repository.UserSpecifications;
 import dev.foundry.security.ActiveUserTracker;
 import dev.foundry.security.AuthTokenService;
 import dev.foundry.security.LoginLockoutService;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,6 +35,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,30 +48,36 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final AuthTokenRepository authTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthTokenService authTokenService;
     private final MailService mailService;
     private final LoginLockoutService loginLockoutService;
     private final ActiveUserTracker activeUserTracker;
+    private final PersistentTokenRepository persistentTokenRepository;
     private final MessageSource messageSource;
 
     public AdminUserService(
             UserRepository userRepository,
             RoleRepository roleRepository,
+            AuthTokenRepository authTokenRepository,
             PasswordEncoder passwordEncoder,
             AuthTokenService authTokenService,
             MailService mailService,
             LoginLockoutService loginLockoutService,
             ActiveUserTracker activeUserTracker,
+            PersistentTokenRepository persistentTokenRepository,
             MessageSource messageSource
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.authTokenRepository = authTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.authTokenService = authTokenService;
         this.mailService = mailService;
         this.loginLockoutService = loginLockoutService;
         this.activeUserTracker = activeUserTracker;
+        this.persistentTokenRepository = persistentTokenRepository;
         this.messageSource = messageSource;
     }
 
@@ -99,7 +109,7 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public AuthUserResponse getUser(Long id) {
-        User user = userRepository.findById(id)
+        User user = userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("errors.notFound"));
         return AuthUserResponse.from(user);
     }
@@ -110,9 +120,7 @@ public class AdminUserService {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
 
         List<FieldErrorDetail> fieldErrors = new ArrayList<>();
-        String alreadyInUse = locale.getLanguage().equals(Locale.JAPANESE.getLanguage())
-                ? "既に使われています。"
-                : "already in use";
+        String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
 
         if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
             fieldErrors.add(new FieldErrorDetail("username", "UNIQUE_KEY", alreadyInUse));
@@ -147,7 +155,7 @@ public class AdminUserService {
 
     @Transactional
     public User updateUser(Long id, AdminUserUpdateRequest request, Locale locale) {
-        User user = userRepository.findById(id)
+        User user = userRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("errors.notFound"));
 
         if (!Objects.equals(user.getVersion(), request.version())) {
@@ -157,9 +165,7 @@ public class AdminUserService {
         String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
         List<FieldErrorDetail> fieldErrors = new ArrayList<>();
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(normalizedEmail, id)) {
-            String alreadyInUse = locale.getLanguage().equals(Locale.JAPANESE.getLanguage())
-                    ? "既に使われています。"
-                    : "already in use";
+            String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
             fieldErrors.add(new FieldErrorDetail("email", "UNIQUE_KEY", alreadyInUse));
         }
         Set<Role> resolvedRoles = resolveRoles(request.roles(), fieldErrors, locale);
@@ -168,12 +174,15 @@ public class AdminUserService {
             throw new ApiValidationException(validationMessage, fieldErrors);
         }
 
-        boolean wasLocked = user.isAccountLocked();
+        boolean wasLocked = user.isAccountLocked() || user.getLockedUntil() != null;
         user.setFirstName(request.firstName().trim());
         user.setLastName(trimToNull(request.lastName()));
         user.setEmail(normalizedEmail);
         user.setEnabled(request.enabled());
         user.setAccountLocked(request.accountLocked());
+        if (!request.accountLocked()) {
+            user.setLockedUntil(null);
+        }
         user.setAccountExpiredDate(request.accountExpiredDate());
         user.setCredentialsExpiredDate(request.credentialsExpiredDate());
         user.replaceRoles(resolvedRoles);
@@ -188,14 +197,28 @@ public class AdminUserService {
     @Transactional
     public BulkDeleteUsersResponse deleteUsers(List<Long> userIds, Long currentUserId) {
         Set<Long> uniqueIds = new LinkedHashSet<>(userIds);
-        List<User> targets = userRepository.findAllById(uniqueIds);
+        List<User> targets = userRepository.findAllByIdInAndDeletedAtIsNull(uniqueIds);
         boolean selfDeleted = targets.stream().anyMatch(user -> Objects.equals(user.getId(), currentUserId));
 
         if (!targets.isEmpty()) {
-            userRepository.deleteAll(targets);
+            Instant now = Instant.now();
+            for (User target : targets) {
+                target.markDeleted(now);
+                for (AuthTokenType tokenType : AuthTokenType.values()) {
+                    List<AuthToken> unusedTokens = authTokenRepository.findByUserIdAndTokenTypeAndUsedAtIsNull(
+                            target.getId(),
+                            tokenType
+                    );
+                    for (AuthToken token : unusedTokens) {
+                        token.markUsed(now);
+                    }
+                }
+            }
+            userRepository.saveAll(targets);
             userRepository.flush();
             for (User target : targets) {
                 activeUserTracker.removeUser(target.getId());
+                persistentTokenRepository.removeUserTokens(target.getUsername());
             }
         }
         return new BulkDeleteUsersResponse(targets.size(), selfDeleted);

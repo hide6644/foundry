@@ -52,6 +52,9 @@ describe("UserImportPage", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "Import Users" })).toBeInTheDocument();
+    expect(screen.getByText("Import File Layout (4 Columns, No Password)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download CSV Sample" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download XML Sample" })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("CSV"));
 
     const fileInput = screen.getByTestId("import-file-input");
@@ -60,7 +63,7 @@ describe("UserImportPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Upload" }));
     expect(await screen.findByText("File size must be 2MB or less.")).toBeInTheDocument();
 
-    const csvFile = new File(["username,password,firstName,lastName,email\n"], "users.csv", {
+    const csvFile = new File(["username,firstName,lastName,email\n"], "users.csv", {
       type: "text/csv",
     });
     fireEvent.change(fileInput, { target: { files: [csvFile] } });

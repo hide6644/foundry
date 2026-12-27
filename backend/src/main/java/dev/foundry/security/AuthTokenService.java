@@ -64,6 +64,9 @@ public class AuthTokenService {
         if (!token.isUsable(now)) {
             throw new InvalidTokenException(invalidTokenKey(tokenType));
         }
+        if (token.getUser().isDeleted()) {
+            throw new InvalidTokenException(invalidTokenKey(tokenType));
+        }
         if (!token.getUser().getUsername().equalsIgnoreCase(normalizedUsername)) {
             throw new InvalidTokenException(invalidTokenKey(tokenType));
         }

@@ -27,7 +27,7 @@ public class User extends BaseAuditEntity {
     @Column(name = "id")
     private Long id;
 
-    @Column(name = "username", length = 16, nullable = false, unique = true)
+    @Column(name = "username", length = 32, nullable = false)
     private String username;
 
     @Column(name = "password", length = 80, nullable = false)
@@ -39,7 +39,7 @@ public class User extends BaseAuditEntity {
     @Column(name = "last_name", length = 64)
     private String lastName;
 
-    @Column(name = "email", length = 64, nullable = false, unique = true)
+    @Column(name = "email", length = 255, nullable = false)
     private String email;
 
     @Column(name = "account_enabled", nullable = false)
@@ -48,11 +48,17 @@ public class User extends BaseAuditEntity {
     @Column(name = "account_locked", nullable = false)
     private boolean accountLocked;
 
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
     @Column(name = "account_expired_date")
     private Instant accountExpiredDate;
 
     @Column(name = "credentials_expired_date")
     private Instant credentialsExpiredDate;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -92,7 +98,11 @@ public class User extends BaseAuditEntity {
     }
 
     public boolean isAccountNonLocked() {
-        return !this.accountLocked;
+        return isAccountNonLocked(Instant.now());
+    }
+
+    public boolean isAccountNonLocked(Instant now) {
+        return !this.accountLocked && (this.lockedUntil == null || !this.lockedUntil.isAfter(now));
     }
 
     public boolean isAccountNonExpired() {
@@ -194,6 +204,14 @@ public class User extends BaseAuditEntity {
         this.accountLocked = accountLocked;
     }
 
+    public Instant getLockedUntil() {
+        return lockedUntil;
+    }
+
+    public void setLockedUntil(Instant lockedUntil) {
+        this.lockedUntil = lockedUntil;
+    }
+
     public Instant getAccountExpiredDate() {
         return accountExpiredDate;
     }
@@ -208,6 +226,23 @@ public class User extends BaseAuditEntity {
 
     public void setCredentialsExpiredDate(Instant credentialsExpiredDate) {
         this.credentialsExpiredDate = credentialsExpiredDate;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void markDeleted(Instant now) {
+        this.deletedAt = now;
+        this.enabled = false;
     }
 
     public Long getVersion() {

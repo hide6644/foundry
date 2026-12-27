@@ -44,7 +44,7 @@ spring:
     fallback-to-system-locale: false
   servlet:
     multipart:
-      max-file-size: 5MB
+      max-file-size: 2MB
       max-request-size: 26MB
 
 server:
@@ -61,13 +61,21 @@ app:
   frontend-base-url: ${APP_FRONTEND_BASE_URL:http://localhost:5173}
   mail:
     from: ${APP_MAIL_FROM:ADMIN <admin@localhost>}
+    max-attempts: ${APP_MAIL_MAX_ATTEMPTS:3}
+    retry-delay: ${APP_MAIL_RETRY_DELAY:PT1S}
   security:
     remember-me-key: ${APP_REMEMBER_ME_KEY:}
     remember-me-validity-seconds: ${APP_REMEMBER_ME_VALIDITY_SECONDS:1209600}
     login-failure-limit: ${APP_LOGIN_FAILURE_LIMIT:5}
     login-failure-ttl: ${APP_LOGIN_FAILURE_TTL:PT30M}
+    lockout-duration: ${APP_LOCKOUT_DURATION:PT15M}
     token-expiration: ${APP_TOKEN_EXPIRATION:PT24H}
-    credentials-expired-days: ${APP_CREDENTIALS_EXPIRED_DAYS:60}
+    credentials-expired-days: ${APP_CREDENTIALS_EXPIRED_DAYS:0}
+    password-min-length: ${APP_PASSWORD_MIN_LENGTH:10}
+  bootstrap:
+    admin-username: ${APP_BOOTSTRAP_ADMIN_USERNAME:}
+    admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+    admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@foundry.local}
 
 springdoc:
   api-docs:

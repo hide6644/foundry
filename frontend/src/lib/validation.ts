@@ -1,7 +1,11 @@
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import type { ApiError } from "../api/types";
 
-export const BASIC_LATIN_REGEX = /^[\u0000-\u007F]*$/;
+export const USERNAME_REGEX = /^[a-zA-Z0-9._-]+$/;
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 32;
+export const PASSWORD_MIN_LENGTH = 10;
+export const EMAIL_MAX_LENGTH = 255;
 
 export function applyApiFieldErrors<T extends FieldValues>(
   apiError: ApiError,

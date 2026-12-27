@@ -27,6 +27,7 @@ public class FoundryUserDetails implements UserDetails, Serializable {
     private final String email;
     private final boolean enabled;
     private final boolean accountLocked;
+    private final Instant lockedUntil;
     private final Instant accountExpiredDate;
     private final Instant credentialsExpiredDate;
     private final Set<String> roles;
@@ -40,6 +41,7 @@ public class FoundryUserDetails implements UserDetails, Serializable {
             String email,
             boolean enabled,
             boolean accountLocked,
+            Instant lockedUntil,
             Instant accountExpiredDate,
             Instant credentialsExpiredDate,
             Collection<String> roles
@@ -52,6 +54,7 @@ public class FoundryUserDetails implements UserDetails, Serializable {
         this.email = email;
         this.enabled = enabled;
         this.accountLocked = accountLocked;
+        this.lockedUntil = lockedUntil;
         this.accountExpiredDate = accountExpiredDate;
         this.credentialsExpiredDate = credentialsExpiredDate;
         this.roles = Collections.unmodifiableSet(new LinkedHashSet<>(roles));
@@ -70,6 +73,7 @@ public class FoundryUserDetails implements UserDetails, Serializable {
                 user.getEmail(),
                 user.isEnabled(),
                 user.isAccountLocked(),
+                user.getLockedUntil(),
                 user.getAccountExpiredDate(),
                 user.getCredentialsExpiredDate(),
                 roleNames
@@ -120,7 +124,7 @@ public class FoundryUserDetails implements UserDetails, Serializable {
 
     @Override
     public boolean isAccountNonLocked() {
-        return !accountLocked;
+        return !accountLocked && (lockedUntil == null || !lockedUntil.isAfter(Instant.now()));
     }
 
     @Override

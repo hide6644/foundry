@@ -18,7 +18,14 @@ import {
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
-import { applyApiFieldErrors, BASIC_LATIN_REGEX } from "../../lib/validation";
+import {
+  applyApiFieldErrors,
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
+  USERNAME_REGEX,
+} from "../../lib/validation";
 
 interface SignupFormValues {
   username: string;
@@ -51,12 +58,12 @@ export function SignupPage() {
           username: z
             .string()
             .trim()
-            .min(6, t("validation.minLength", { min: 6 }))
-            .max(16, t("validation.maxLength", { max: 16 }))
-            .regex(BASIC_LATIN_REGEX, t("validation.basicLatin")),
+            .min(USERNAME_MIN_LENGTH, t("validation.minLength", { min: USERNAME_MIN_LENGTH }))
+            .max(USERNAME_MAX_LENGTH, t("validation.maxLength", { max: USERNAME_MAX_LENGTH }))
+            .regex(USERNAME_REGEX, t("validation.usernameFormat")),
           password: z
             .string()
-            .min(6, t("validation.minLength", { min: 6 }))
+            .min(PASSWORD_MIN_LENGTH, t("validation.minLength", { min: PASSWORD_MIN_LENGTH }))
             .max(80, t("validation.maxLength", { max: 80 })),
           confirmPassword: z
             .string()
@@ -77,7 +84,7 @@ export function SignupPage() {
             .trim()
             .min(1, t("validation.required"))
             .email(t("validation.email"))
-            .max(64, t("validation.maxLength", { max: 64 })),
+            .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
         })
         .refine((vals) => vals.password === vals.confirmPassword, {
           message: t("validation.passwordMismatch"),

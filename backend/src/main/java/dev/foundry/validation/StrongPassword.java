@@ -9,16 +9,12 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 @Documented
-@Constraint(validatedBy = MaxFileSizeValidator.class)
+@Constraint(validatedBy = StrongPasswordValidator.class)
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface MaxFileSize {
+public @interface StrongPassword {
 
-    long max() default 2L;
-
-    String unitSign() default "M";
-
-    String message() default "{common.validator.constraints.MaxFileSize.message}";
+    String message() default "{foundry.validation.WeakPassword.message}";
 
     Class<?>[] groups() default {};
 

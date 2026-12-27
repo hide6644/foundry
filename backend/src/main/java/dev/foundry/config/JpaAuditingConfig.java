@@ -14,7 +14,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class JpaAuditingConfig {
 
     private static final String SYSTEM_AUDITOR = "system";
-    private static final int MAX_AUDITOR_LENGTH = 16;
+    private static final int MAX_AUDITOR_LENGTH = 32;
 
     @Bean
     public AuditorAware<String> auditorProvider() {

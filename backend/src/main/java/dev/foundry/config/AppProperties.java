@@ -8,9 +8,22 @@ public record AppProperties(
         String name,
         String frontendBaseUrl,
         Mail mail,
-        Security security
+        Security security,
+        Bootstrap bootstrap
 ) {
-    public record Mail(String from) {
+    public record Mail(
+            String from,
+            int maxAttempts,
+            Duration retryDelay
+    ) {
+        public Mail {
+            if (maxAttempts <= 0) {
+                maxAttempts = 3;
+            }
+            if (retryDelay == null || retryDelay.isNegative()) {
+                retryDelay = Duration.ofSeconds(1);
+            }
+        }
     }
 
     public record Security(
@@ -18,8 +31,17 @@ public record AppProperties(
             int rememberMeValiditySeconds,
             int loginFailureLimit,
             Duration loginFailureTtl,
+            Duration lockoutDuration,
             Duration tokenExpiration,
-            int credentialsExpiredDays
+            int credentialsExpiredDays,
+            int passwordMinLength
+    ) {
+    }
+
+    public record Bootstrap(
+            String adminUsername,
+            String adminPassword,
+            String adminEmail
     ) {
     }
 }

@@ -4,6 +4,7 @@ import dev.foundry.config.AppProperties;
 import dev.foundry.domain.User;
 import dev.foundry.repository.UserRepository;
 import java.time.Duration;
+import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -45,11 +46,18 @@ public class LoginLockoutService {
 
         int limit = appProperties.security().loginFailureLimit();
         if (count != null && count >= limit) {
+            Duration lockoutDuration = appProperties.security().lockoutDuration();
+            Instant lockedUntil = Instant.now().plus(lockoutDuration);
             userRepository.findByUsernameIgnoreCase(normalized).ifPresentOrElse(
                     user -> {
-                        user.setAccountLocked(true);
+                        user.setLockedUntil(lockedUntil);
                         userRepository.save(user);
-                        log.info("Account locked after {} consecutive failed login attempts: {}", count, normalized);
+                        log.info(
+                                "Account temporarily locked until {} after {} consecutive failed login attempts: {}",
+                                lockedUntil,
+                                count,
+                                normalized
+                        );
                     },
                     () -> log.debug("Lockout threshold reached for non-existent user: {}", normalized)
             );
@@ -63,5 +71,15 @@ public class LoginLockoutService {
             return;
         }
         redisTemplate.delete(KEY_PREFIX + normalized);
+    }
+
+    @Transactional
+    public void clearLockoutOnSuccess(Long userId) {
+        userRepository.findByIdAndDeletedAtIsNull(userId).ifPresent(user -> {
+            if (user.getLockedUntil() != null) {
+                user.setLockedUntil(null);
+                userRepository.save(user);
+            }
+        });
     }
 }

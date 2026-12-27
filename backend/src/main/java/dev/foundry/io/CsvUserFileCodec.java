@@ -9,11 +9,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -43,8 +45,7 @@ public class CsvUserFileCodec {
                         stripBomIfFirst(valueAt(columns, 0)),
                         valueAt(columns, 1),
                         valueAt(columns, 2),
-                        valueAt(columns, 3),
-                        valueAt(columns, 4)
+                        valueAt(columns, 3)
                 ));
                 rowNo++;
             }
@@ -56,21 +57,22 @@ public class CsvUserFileCodec {
         }
     }
 
-    public byte[] write(List<ExportedUserRow> rows, Locale locale) {
-        try (ByteArrayOutputStream out = new ByteArrayOutputStream();
-             OutputStreamWriter osw = new OutputStreamWriter(out, StandardCharsets.UTF_8);
-             CSVWriter writer = new CSVWriter(osw)) {
+    public void write(
+            OutputStream outputStream,
+            Locale locale,
+            Consumer<Consumer<ExportedUserRow>> rowStreamer
+    ) {
+        try {
+            OutputStreamWriter osw = new OutputStreamWriter(outputStream, StandardCharsets.UTF_8);
+            CSVWriter writer = new CSVWriter(osw);
             writer.writeNext(ExportedUserRow.headersFor(locale), true);
-            for (ExportedUserRow row : rows) {
-                writer.writeNext(new String[]{
-                        nullToEmpty(row.username()),
-                        nullToEmpty(row.firstName()),
-                        nullToEmpty(row.lastName()),
-                        nullToEmpty(row.email())
-                }, true);
-            }
+            rowStreamer.accept(row -> writer.writeNext(new String[]{
+                    nullToEmpty(row.username()),
+                    nullToEmpty(row.firstName()),
+                    nullToEmpty(row.lastName()),
+                    nullToEmpty(row.email())
+            }, true));
             writer.flush();
-            return out.toByteArray();
         } catch (IOException ex) {
             throw new FileProcessingException("errors.convert", ex);
         }

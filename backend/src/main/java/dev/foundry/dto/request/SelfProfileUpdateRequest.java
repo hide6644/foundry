@@ -17,7 +17,7 @@ public record SelfProfileUpdateRequest(
         String lastName,
         @NotBlank
         @Email
-        @Size(max = 64)
+        @Size(max = 255)
         @Schema(description = "Email address", requiredMode = Schema.RequiredMode.REQUIRED)
         String email,
         @NotNull

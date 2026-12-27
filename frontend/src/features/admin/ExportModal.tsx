@@ -10,9 +10,11 @@ type ExportFormat = "xml" | "xlsx" | "csv";
 export interface ExportModalProps {
   open: boolean;
   onClose: () => void;
+  username?: string;
+  email?: string;
 }
 
-export function ExportModal({ open, onClose }: ExportModalProps) {
+export function ExportModal({ open, onClose, username, email }: ExportModalProps) {
   const { t } = useTranslation();
   const { pushMessage } = useFlashMessages();
   const [downloading, setDownloading] = useState<ExportFormat | null>(null);
@@ -24,7 +26,14 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   const handleDownload = async (format: ExportFormat) => {
     setDownloading(format);
     try {
-      const response = await fetch(`/api/admin/users/export?format=${format}`, {
+      const params = new URLSearchParams({ format });
+      if (username?.trim()) {
+        params.set("username", username.trim());
+      }
+      if (email?.trim()) {
+        params.set("email", email.trim());
+      }
+      const response = await fetch(`/api/admin/users/export?${params.toString()}`, {
         method: "GET",
         credentials: "same-origin",
         headers: {

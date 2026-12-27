@@ -1,9 +1,12 @@
 package dev.foundry.config;
 
 import dev.foundry.security.CsrfCookieFilter;
+import dev.foundry.security.FoundryPersistentTokenRepository;
+import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.RestAccessDeniedHandler;
 import dev.foundry.security.RestAuthenticationEntryPoint;
 import dev.foundry.security.SpaCsrfTokenRequestHandler;
+import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -18,7 +21,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -60,9 +62,18 @@ public class SecurityConfig {
     }
 
     @Bean
-    public TokenBasedRememberMeServices rememberMeServices(UserDetailsService userDetailsService) {
+    public FoundryPersistentTokenRepository persistentTokenRepository(DataSource dataSource) {
+        return new FoundryPersistentTokenRepository(dataSource);
+    }
+
+    @Bean
+    public FoundryRememberMeServices rememberMeServices(
+            UserDetailsService userDetailsService,
+            FoundryPersistentTokenRepository persistentTokenRepository
+    ) {
         String key = requireRememberMeKey();
-        TokenBasedRememberMeServices services = new TokenBasedRememberMeServices(key, userDetailsService);
+        FoundryRememberMeServices services =
+                new FoundryRememberMeServices(key, userDetailsService, persistentTokenRepository);
         services.setCookieName("REMEMBER_ME");
         services.setTokenValiditySeconds(appProperties.security().rememberMeValiditySeconds());
         services.setAlwaysRemember(false);
@@ -73,7 +84,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
-            TokenBasedRememberMeServices rememberMeServices
+            FoundryRememberMeServices rememberMeServices
     ) throws Exception {
         String key = requireRememberMeKey();
         CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();

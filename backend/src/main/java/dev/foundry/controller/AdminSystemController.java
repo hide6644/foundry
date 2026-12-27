@@ -1,6 +1,7 @@
 package dev.foundry.controller;
 
 import dev.foundry.dto.response.ActiveUsersResponse;
+import dev.foundry.dto.response.AdminSummaryResponse;
 import dev.foundry.dto.response.MessageResponse;
 import dev.foundry.dto.response.RoleOptionResponse;
 import dev.foundry.service.AdminSystemService;
@@ -31,6 +32,12 @@ public class AdminSystemController {
         this.messageSource = messageSource;
     }
 
+    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Get admin dashboard summary metrics", operationId = "getAdminSummary")
+    public AdminSummaryResponse getSummary() {
+        return adminSystemService.getSummary();
+    }
+
     @GetMapping(value = "/active-users", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Get active online users", operationId = "getActiveUsers")
     public ActiveUsersResponse getActiveUsers() {
@@ -43,8 +50,13 @@ public class AdminSystemController {
         return adminSystemService.getRoles();
     }
 
+    @Deprecated
     @PostMapping(value = "/reload", produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Reload master options cache", operationId = "reloadMaster")
+    @Operation(
+            summary = "Reload master options cache (deprecated: Redis TTL auto-refreshes)",
+            operationId = "reloadMaster",
+            deprecated = true
+    )
     public MessageResponse reload() {
         adminSystemService.reloadRoles();
         Locale locale = LocaleContextHolder.getLocale();

@@ -1,31 +1,29 @@
 package dev.foundry.dto.request;
 
-import dev.foundry.validation.BasicLatin;
-import dev.foundry.validation.CompareStrings;
-import dev.foundry.validation.StringComparisonMode;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import dev.foundry.validation.StrongPassword;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Set;
 
-@CompareStrings(
-        propertyNames = {"confirmPassword", "password"},
-        comparisonMode = StringComparisonMode.EQUAL,
-        message = "{common.validator.constraints.ConfirmPassword.message}"
-)
 @Schema(description = "Admin user creation request payload")
 public record AdminUserCreateRequest(
         @NotBlank
-        @BasicLatin
-        @Size(min = 6, max = 16)
-        @Schema(description = "Username (6-16 basic latin characters)", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(min = 3, max = 32)
+        @Pattern(regexp = "^[a-zA-Z0-9._-]+$", message = "{foundry.validation.Username.message}")
+        @Schema(description = "Username (3-32 characters: letters, digits, ., _, -)", requiredMode = Schema.RequiredMode.REQUIRED)
         String username,
         @NotBlank
-        @Size(min = 6, max = 80)
-        @Schema(description = "Password (6-80 characters)", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Size(min = 10, max = 80)
+        @StrongPassword
+        @Schema(description = "Password (10-80 characters, not commonly weak)", requiredMode = Schema.RequiredMode.REQUIRED)
         String password,
         @NotBlank
         @Size(max = 80)
@@ -40,7 +38,7 @@ public record AdminUserCreateRequest(
         String lastName,
         @NotBlank
         @Email
-        @Size(max = 64)
+        @Size(max = 255)
         @Schema(description = "Email address", requiredMode = Schema.RequiredMode.REQUIRED)
         String email,
         @Schema(description = "Whether the account is enabled", defaultValue = "true")
@@ -55,4 +53,10 @@ public record AdminUserCreateRequest(
         @Schema(description = "Assigned role names", requiredMode = Schema.RequiredMode.REQUIRED)
         Set<@NotBlank String> roles
 ) {
+    @JsonIgnore
+    @Schema(hidden = true)
+    @AssertTrue(message = "{foundry.validation.ConfirmPassword.message}")
+    public boolean isConfirmPasswordValid() {
+        return Objects.equals(password, confirmPassword);
+    }
 }

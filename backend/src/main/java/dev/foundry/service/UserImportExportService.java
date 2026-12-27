@@ -1,8 +1,10 @@
 package dev.foundry.service;
 
 import dev.foundry.domain.User;
+import dev.foundry.dto.response.FieldErrorDetail;
 import dev.foundry.dto.response.ImportErrorDetail;
 import dev.foundry.dto.response.UserImportResponse;
+import dev.foundry.exception.ApiValidationException;
 import dev.foundry.exception.FileProcessingException;
 import dev.foundry.io.CsvUserFileCodec;
 import dev.foundry.io.ExcelUserFileCodec;
@@ -12,21 +14,26 @@ import dev.foundry.io.ImportFileType;
 import dev.foundry.io.ImportedUserRow;
 import dev.foundry.io.XmlUserFileCodec;
 import dev.foundry.repository.UserRepository;
-import dev.foundry.validation.BasicLatin;
+import dev.foundry.repository.UserSpecifications;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.springframework.context.MessageSource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +41,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class UserImportExportService {
+
+    private static final long MAX_IMPORT_FILE_SIZE_BYTES = 2L * 1024 * 1024;
+    private static final int EXPORT_BATCH_SIZE = 200;
 
     private final CsvUserFileCodec csvCodec;
     private final ExcelUserFileCodec excelCodec;
@@ -62,6 +72,7 @@ public class UserImportExportService {
     }
 
     public UserImportResponse importUsers(ImportFileType fileType, MultipartFile file, Locale locale) {
+        validateUploadedFile(file, locale);
         List<ImportedUserRow> rows = parseRows(fileType, file);
         int successCount = 0;
         List<ImportErrorDetail> errors = new ArrayList<>();
@@ -73,7 +84,7 @@ public class UserImportExportService {
                 continue;
             }
             try {
-                rowSaver.saveImportedUser(row);
+                rowSaver.saveImportedUser(row, locale);
                 successCount++;
             } catch (DataIntegrityViolationException ex) {
                 String uniqueMessage = alreadyInUseMessage(locale);
@@ -84,16 +95,36 @@ public class UserImportExportService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] exportUsers(ExportFileFormat format, Locale locale) {
-        List<ExportedUserRow> rows = userRepository.findAll(Sort.by(Sort.Direction.ASC, "username")).stream()
-                .map(ExportedUserRow::from)
-                .toList();
+    public void exportUsers(
+            ExportFileFormat format,
+            String username,
+            String email,
+            Locale locale,
+            OutputStream outputStream
+    ) {
+        Consumer<Consumer<ExportedUserRow>> streamer = rowConsumer -> streamExportedRows(username, email, rowConsumer);
 
-        return switch (format) {
-            case CSV -> csvCodec.write(rows, locale);
-            case XLSX -> excelCodec.write(rows, locale);
-            case XML -> xmlCodec.write(rows);
-        };
+        switch (format) {
+            case CSV -> csvCodec.write(outputStream, locale, streamer);
+            case XLSX -> excelCodec.write(outputStream, locale, streamer);
+            case XML -> xmlCodec.write(outputStream, streamer);
+        }
+    }
+
+    private void streamExportedRows(String username, String email, Consumer<ExportedUserRow> rowConsumer) {
+        Sort sort = Sort.by(Sort.Order.asc("username"), Sort.Order.asc("id"));
+        int page = 0;
+        Page<User> result;
+        do {
+            result = userRepository.findAll(
+                    UserSpecifications.withFilters(username, email),
+                    PageRequest.of(page, EXPORT_BATCH_SIZE, sort)
+            );
+            for (User user : result.getContent()) {
+                rowConsumer.accept(ExportedUserRow.from(user));
+            }
+            page++;
+        } while (result.hasNext());
     }
 
     private List<ImportedUserRow> parseRows(ImportFileType fileType, MultipartFile file) {
@@ -111,7 +142,6 @@ public class UserImportExportService {
     private List<ImportErrorDetail> validateRow(ImportedUserRow row, Locale locale) {
         ImportRowPayload payload = new ImportRowPayload(
                 row.username(),
-                row.password(),
                 row.firstName(),
                 row.lastName(),
                 row.email()
@@ -150,21 +180,48 @@ public class UserImportExportService {
         return messageSource.getMessage("user." + field, null, field, locale);
     }
 
+    private void validateUploadedFile(MultipartFile file, Locale locale) {
+        if (file == null || file.isEmpty()) {
+            String message = messageSource.getMessage(
+                    "errors.fileRequired",
+                    null,
+                    "Please select a file to upload.",
+                    locale
+            );
+            throw new ApiValidationException(
+                    message,
+                    List.of(new FieldErrorDetail("file", "FILE_REQUIRED", message))
+            );
+        }
+        if (file.getSize() > MAX_IMPORT_FILE_SIZE_BYTES) {
+            String message = messageSource.getMessage(
+                    "errors.fileTooLarge",
+                    null,
+                    "File size must be 2MB or less.",
+                    locale
+            );
+            throw new ApiValidationException(
+                    message,
+                    List.of(new FieldErrorDetail("file", "FILE_TOO_LARGE", message))
+            );
+        }
+    }
+
     private String alreadyInUseMessage(Locale locale) {
-        return locale != null && Locale.JAPANESE.getLanguage().equals(locale.getLanguage())
-                ? "既に使われています。"
-                : "already in use";
+        return messageSource.getMessage("errors.unique", null, "already in use", locale);
     }
 
     private record RowErrorCandidate(String field, String message) {
     }
 
     private record ImportRowPayload(
-            @NotBlank @BasicLatin @Size(min = 6, max = 16) String username,
-            @NotBlank @Size(min = 6, max = 80) String password,
+            @NotBlank
+            @Size(min = 3, max = 32)
+            @Pattern(regexp = "^[a-zA-Z0-9._-]+$", message = "{foundry.validation.Username.message}")
+            String username,
             @NotBlank @Size(max = 64) String firstName,
             @Size(max = 64) String lastName,
-            @NotBlank @Email @Size(max = 64) String email
+            @NotBlank @Email @Size(max = 255) String email
     ) {
     }
 }

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -46,16 +47,21 @@ public class AdminUserTransferController {
 
     @GetMapping(value = "/export")
     @Operation(summary = "Bulk export users as CSV, Excel, or XML (password excluded)", operationId = "exportAdminUsers")
-    public ResponseEntity<byte[]> exportUsers(@RequestParam String format) {
+    public ResponseEntity<StreamingResponseBody> exportUsers(
+            @RequestParam String format,
+            @RequestParam(required = false) String username,
+            @RequestParam(required = false) String email
+    ) {
         ExportFileFormat exportFormat = ExportFileFormat.fromParam(format);
         Locale locale = LocaleContextHolder.getLocale();
-        byte[] content = importExportService.exportUsers(exportFormat, locale);
+        StreamingResponseBody body = outputStream ->
+                importExportService.exportUsers(exportFormat, username, email, locale, outputStream);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType(exportFormat.getContentType()));
         headers.setContentDisposition(
                 ContentDisposition.attachment().filename(exportFormat.getFilename()).build()
         );
-        return ResponseEntity.ok().headers(headers).body(content);
+        return ResponseEntity.ok().headers(headers).body(body);
     }
 }

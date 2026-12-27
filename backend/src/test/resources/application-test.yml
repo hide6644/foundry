@@ -1,4 +1,11 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed-local
+
 app:
   frontend-base-url: http://localhost:5173
+  mail:
+    max-attempts: 3
+    retry-delay: PT0.05S
   security:
     remember-me-key: test-remember-me-secret-key

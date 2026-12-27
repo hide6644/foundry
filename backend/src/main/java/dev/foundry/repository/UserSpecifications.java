@@ -17,6 +17,7 @@ public final class UserSpecifications {
     public static Specification<User> withFilters(String username, String email) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.isNull(root.get("deletedAt")));
 
             if (hasText(username)) {
                 String pattern = "%" + escapeLike(username.trim().toLowerCase(Locale.ROOT)) + "%";
@@ -27,9 +28,7 @@ public final class UserSpecifications {
                 predicates.add(cb.like(cb.lower(root.get("email")), pattern, LIKE_ESCAPE_CHAR));
             }
 
-            return predicates.isEmpty()
-                    ? cb.conjunction()
-                    : cb.and(predicates.toArray(Predicate[]::new));
+            return cb.and(predicates.toArray(Predicate[]::new));
         };
     }
 

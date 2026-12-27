@@ -47,7 +47,7 @@ public class GlobalExceptionHandler {
         Locale locale = LocaleContextHolder.getLocale();
         List<FieldErrorDetail> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldErrorDetail(
-                        error.getField(),
+                        "confirmPasswordValid".equals(error.getField()) ? "confirmPassword" : error.getField(),
                         error.getCode() != null ? error.getCode() : "INVALID",
                         error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value"
                 ))
@@ -111,22 +111,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ErrorResponse> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
         Locale locale = LocaleContextHolder.getLocale();
-        String message = resolveMessage("errors.upload", locale, "File size exceeds the maximum allowed limit.");
+        String message = resolveMessage("errors.fileTooLarge", locale, "File size must be 2MB or less.");
         return jsonError(HttpStatus.BAD_REQUEST, new ErrorResponse(
                 "VALIDATION_ERROR",
                 message,
-                List.of(new FieldErrorDetail("file", "MaxFileSize", message))
+                List.of(new FieldErrorDetail("file", "FILE_TOO_LARGE", message))
         ));
     }
 
     @ExceptionHandler(MissingServletRequestPartException.class)
     public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException ex) {
         Locale locale = LocaleContextHolder.getLocale();
-        String message = resolveMessage("errors.validation", locale, "Required file part is missing.");
+        String message = resolveMessage("errors.fileRequired", locale, "Required file part is missing.");
         return jsonError(HttpStatus.BAD_REQUEST, new ErrorResponse(
                 "VALIDATION_ERROR",
                 message,
-                List.of(new FieldErrorDetail(ex.getRequestPartName(), "NotEmptyFile", message))
+                List.of(new FieldErrorDetail(ex.getRequestPartName(), "FILE_REQUIRED", message))
         ));
     }
 

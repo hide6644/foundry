@@ -71,12 +71,10 @@ public class AuthService {
         String uniqueMessage = messageSource.getMessage(
                 "errors.validation",
                 null,
-                "already in use",
+                "Validation failed.",
                 locale
         );
-        String alreadyInUse = locale.getLanguage().equals(Locale.JAPANESE.getLanguage())
-                ? "既に使われています。"
-                : "already in use";
+        String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
 
         if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
             duplicates.add(new FieldErrorDetail("username", "UNIQUE_KEY", alreadyInUse));
@@ -100,9 +98,14 @@ public class AuthService {
         );
         user.setEnabled(false);
         user.setAccountLocked(false);
-        user.setCredentialsExpiredDate(
-                Instant.now().plus(appProperties.security().credentialsExpiredDays(), ChronoUnit.DAYS)
-        );
+        int credentialsExpiredDays = appProperties.security().credentialsExpiredDays();
+        if (credentialsExpiredDays > 0) {
+            user.setCredentialsExpiredDate(
+                    Instant.now().plus(credentialsExpiredDays, ChronoUnit.DAYS)
+            );
+        } else {
+            user.setCredentialsExpiredDate(null);
+        }
         user.addRole(userRole);
         user = userRepository.save(user);
 
@@ -149,7 +152,7 @@ public class AuthService {
 
     @Transactional
     public void changePassword(Long currentUserId, PasswordChangeRequest request) {
-        User user = userRepository.findById(currentUserId)
+        User user = userRepository.findByIdAndDeletedAtIsNull(currentUserId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + currentUserId));
 
         if (!passwordEncoder.matches(request.currentPassword(), user.getPassword())) {
@@ -162,7 +165,7 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public AuthUserResponse getCurrentUser(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
         return AuthUserResponse.from(user);
     }

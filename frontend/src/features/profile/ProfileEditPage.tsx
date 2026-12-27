@@ -18,7 +18,7 @@ import {
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
-import { applyApiFieldErrors } from "../../lib/validation";
+import { applyApiFieldErrors, EMAIL_MAX_LENGTH } from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
 interface ProfileFormValues {
@@ -55,7 +55,7 @@ export function ProfileEditPage() {
           .trim()
           .min(1, t("validation.required"))
           .email(t("validation.email"))
-          .max(64, t("validation.maxLength", { max: 64 })),
+          .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
       }),
     [t],
   );

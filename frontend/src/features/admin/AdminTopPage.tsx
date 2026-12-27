@@ -1,6 +1,9 @@
-import { Activity, Database, Users } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Activity, Database, Lock, UserCheck, UserX, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import { apiClient } from "../../api/client";
+import type { AdminSummary } from "../../api/types";
 import { AppLayout } from "../../components/layout/AppLayout";
 import {
   Card,
@@ -13,9 +16,82 @@ import {
 export function AdminTopPage() {
   const { t } = useTranslation();
 
+  const { data: summary } = useQuery<AdminSummary | null>({
+    queryKey: ["admin", "summary"],
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET("/api/admin/summary");
+      if (error || !data) {
+        return null;
+      }
+      return data;
+    },
+  });
+
+  const metricCards = [
+    {
+      label: t("screens.adminTop.totalUsers"),
+      value: summary?.totalUsers ?? "—",
+      icon: Users,
+      tone: "text-sky-700 bg-sky-50",
+    },
+    {
+      label: t("screens.adminTop.enabledUsers"),
+      value: summary?.enabledUsers ?? "—",
+      icon: UserCheck,
+      tone: "text-emerald-700 bg-emerald-50",
+    },
+    {
+      label: t("screens.adminTop.disabledUsers"),
+      value: summary?.disabledUsers ?? "—",
+      icon: UserX,
+      tone: "text-amber-700 bg-amber-50",
+    },
+    {
+      label: t("screens.adminTop.lockedUsers"),
+      value: summary?.lockedUsers ?? "—",
+      icon: Lock,
+      tone: "text-red-700 bg-red-50",
+    },
+    {
+      label: t("screens.adminTop.activeUsers"),
+      value: summary?.activeUsers ?? "—",
+      icon: Activity,
+      tone: "text-indigo-700 bg-indigo-50",
+    },
+  ];
+
   return (
     <AppLayout showAdminSidebar>
       <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("screens.adminTop.summaryTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {metricCards.map((metric) => {
+                const Icon = metric.icon;
+                return (
+                  <div
+                    key={metric.label}
+                    className="rounded-lg border border-slate-200 bg-white p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">{metric.label}</span>
+                      <span className={`rounded-md p-1.5 ${metric.tone}`}>
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                      {metric.value}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>{t("screens.adminTop.title")}</CardTitle>

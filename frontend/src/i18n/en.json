@@ -50,11 +50,12 @@
   "paging": {
     "noItemsFound": "No items found.",
     "allItemsFound": "{{total}} found, displaying all.",
-    "someItemsFound": "{{total}} found, displaying {{from}} to {{to}}."
+    "someItemsFound": "{{total}} found, displaying {{from}} to {{to}}.",
+    "pageSize": "Rows per page"
   },
   "validation": {
     "required": "This field is required.",
-    "basicLatin": "Must contain basic latin characters only.",
+    "usernameFormat": "Must contain only letters, digits, dots, underscores, or hyphens.",
     "minLength": "Must be at least {{min}} characters.",
     "maxLength": "Must be at most {{max}} characters.",
     "email": "Please enter a valid email address.",
@@ -130,7 +131,13 @@
     },
     "adminTop": {
       "title": "Administration",
-      "description": "Select an administration tool from the sidebar or quick links below."
+      "description": "Select an administration tool from the sidebar or quick links below.",
+      "summaryTitle": "System Overview",
+      "totalUsers": "Total Users",
+      "enabledUsers": "Enabled",
+      "disabledUsers": "Disabled",
+      "lockedUsers": "Locked",
+      "activeUsers": "Active Sessions"
     },
     "adminMaster": {
       "title": "Master Maintenance",
@@ -144,6 +151,13 @@
       "chooseOne": "Please select a user.",
       "chooseOnlyOne": "Please select only one user to edit.",
       "confirmDelete": "Delete {{count}} selected user(s)?",
+      "confirmDeleteTitle": "Confirm Deletion",
+      "confirmDeleteSingle": "Delete user {{username}}?",
+      "actions": "Actions",
+      "editRow": "Edit {{username}}",
+      "deleteRow": "Delete {{username}}",
+      "deleteSelected": "Delete Selected ({{count}})",
+      "sortBy": "Sort by {{column}}",
       "deleted": "Deleted {{count}} user(s).",
       "selfDeleted": "Your account has been deleted and you have been signed out.",
       "exportTitle": "Export Users",
@@ -166,7 +180,13 @@
     },
     "adminUserImport": {
       "title": "Import Users",
-      "description": "Upload CSV, Excel, or XML files (max 2MB) to bulk register users.",
+      "description": "Upload CSV, Excel, or XML files (4 columns, no password, max 2MB). Imported users receive an invitation email to set their password.",
+      "formatGuideTitle": "Import File Layout (4 Columns, No Password)",
+      "formatGuideDescription": "Files use the same 4 columns as exports (Username, First Name, Last Name, E-Mail). Each imported user receives an invitation email to set their initial password and activate their account.",
+      "columnsLabel": "Columns",
+      "sampleDownloadCsv": "Download CSV Sample",
+      "sampleDownloadXml": "Download XML Sample",
+      "excelTip": "For Excel (.xlsx), place the 4 header columns in row 1 (Username, First Name, Last Name, E-Mail) and user rows starting from row 2.",
       "fileType": "File Format",
       "file": "File",
       "noFileSelected": "No file selected",

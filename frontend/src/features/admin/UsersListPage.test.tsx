@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../api/client";
@@ -40,7 +40,7 @@ const pageData: PagedUserSummary = {
     },
   ],
   page: 1,
-  size: 5,
+  size: 10,
   totalElements: 2,
   totalPages: 1,
 };
@@ -50,7 +50,10 @@ describe("UsersListPage", () => {
     vi.restoreAllMocks();
     await setAppLanguage("en");
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
-    vi.spyOn(apiClient, "GET").mockImplementation(async (path) => {
+  });
+
+  it("supports row actions, confirm dialog, bulk delete, sort, page size, and export modal", async () => {
+    const getSpy = vi.spyOn(apiClient, "GET").mockImplementation(async (path) => {
       if (path === "/api/auth/me") {
         return { data: adminUser, error: undefined, response: new Response(null, { status: 200 }) } as never;
       }
@@ -59,9 +62,13 @@ describe("UsersListPage", () => {
       }
       return { data: undefined, error: undefined, response: new Response(null, { status: 404 }) } as never;
     });
-  });
 
-  it("supports select-all sync, edit selection guard, and export modal", async () => {
+    const postSpy = vi.spyOn(apiClient, "POST").mockResolvedValue({
+      data: { deletedCount: 1, selfDeleted: false },
+      error: undefined,
+      response: new Response(null, { status: 200 }),
+    } as never);
+
     const client = createAppQueryClient();
     render(
       <QueryClientProvider client={client}>
@@ -73,19 +80,59 @@ describe("UsersListPage", () => {
 
     expect(await screen.findByText("normaluser")).toBeInTheDocument();
 
-    // Edit with 0 selected shows error banner
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(await screen.findByText("Please select a user.")).toBeInTheDocument();
+    // Row edit link points to edit page
+    expect(screen.getByLabelText("Edit normaluser")).toHaveAttribute("href", "/admin/master/users/-2");
 
-    // Select-all toggles both row checkboxes
+    // Row delete opens ConfirmDialog; Cancel closes it without calling API
+    fireEvent.click(screen.getByLabelText("Delete normaluser"));
+    const singleDialog = await screen.findByRole("dialog");
+    expect(within(singleDialog).getByText("Delete user normaluser?")).toBeInTheDocument();
+    fireEvent.click(within(singleDialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(postSpy).not.toHaveBeenCalled();
+
+    // Confirm single-row delete calls POST /api/admin/users/bulk-delete
+    fireEvent.click(screen.getByLabelText("Delete normaluser"));
+    const confirmDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith("/api/admin/users/bulk-delete", {
+        body: { userIds: [-2] },
+      });
+    });
+
+    // Select-all toggles both row checkboxes and enables bulk delete button
     const selectAll = screen.getByLabelText("Select all users");
     fireEvent.click(selectAll);
     expect(screen.getByLabelText("Select administrator")).toBeChecked();
     expect(screen.getByLabelText("Select normaluser")).toBeChecked();
+    expect(screen.getByRole("button", { name: "Delete Selected (2)" })).toBeEnabled();
 
-    // Edit with 2 selected shows single-selection error
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(await screen.findByText("Please select only one user to edit.")).toBeInTheDocument();
+    // Sort by E-Mail updates query param
+    fireEvent.click(screen.getByLabelText("Sort by E-Mail"));
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        "/api/admin/users",
+        expect.objectContaining({
+          params: expect.objectContaining({
+            query: expect.objectContaining({ sort: "email,asc" }),
+          }),
+        }),
+      );
+    });
+
+    // Page size change updates query param
+    fireEvent.change(screen.getByLabelText("Rows per page"), { target: { value: "20" } });
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        "/api/admin/users",
+        expect.objectContaining({
+          params: expect.objectContaining({
+            query: expect.objectContaining({ size: 20, page: 1 }),
+          }),
+        }),
+      );
+    });
 
     // Export modal opens with XML / Excel / CSV options
     fireEvent.click(screen.getByRole("button", { name: "Download" }));

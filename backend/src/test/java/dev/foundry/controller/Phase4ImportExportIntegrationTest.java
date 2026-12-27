@@ -1,11 +1,13 @@
 package dev.foundry.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.icegreen.greenmail.configuration.GreenMailConfiguration;
@@ -46,6 +48,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
@@ -97,7 +100,7 @@ class Phase4ImportExportIntegrationTest {
         SessionClient user = login("normaluser", "normaluser");
         MockMultipartFile csvFile = new MockMultipartFile(
                 "file", "users.csv", "text/csv",
-                "username,password,firstName,lastName,email\n".getBytes(StandardCharsets.UTF_8)
+                "username,firstName,lastName,email\n".getBytes(StandardCharsets.UTF_8)
         );
 
         mockMvc.perform(user.applyWithCsrf(multipart("/api/admin/users/import")
@@ -149,7 +152,6 @@ class Phase4ImportExportIntegrationTest {
                 <users>
                   <user>
                     <username>xxeuser1</username>
-                    <password>Password123</password>
                     <firstName>&xxe;</firstName>
                     <email>xxe1@example.com</email>
                   </user>
@@ -171,10 +173,10 @@ class Phase4ImportExportIntegrationTest {
 
         // 1. CSV import: row 2 valid, row 3 invalid (short username + bad email), row 4 duplicate username in batch
         String csv = """
-                "ユーザ名","パスワード","名前","名字","ｅメール"
-                "p4csvok1","Pass1234!","Taro","Yamada","p4csvok1@example.com"
-                "abc","Pass1234!","Bad","Row","not-an-email"
-                "p4csvok1","Pass1234!","Dup","Row","p4csvdup@example.com"
+                "ユーザ名","名前","名字","ｅメール"
+                "p4csvok1","Taro","Yamada","p4csvok1@example.com"
+                "ab","Bad","Row","not-an-email"
+                "p4csvok1","Dup","Row","p4csvdup@example.com"
                 """;
         MockMultipartFile csvFile = new MockMultipartFile(
                 "file", "users.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8)
@@ -193,14 +195,11 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(jsonPath("$.errors[2].fieldName").value("ユーザ名"));
 
         User importedCsv = userRepository.findByUsername("p4csvok1").orElseThrow();
-        assertThat(importedCsv.isEnabled()).isTrue();
-        assertThat(importedCsv.getCredentialsExpiredDate()).isNotNull();
+        assertThat(importedCsv.isEnabled()).isFalse();
+        assertThat(importedCsv.getCredentialsExpiredDate()).isNull();
         assertThat(importedCsv.getRoles()).extracting(Role::getName).containsExactly(Role.USER);
 
-        // Imported user can log in immediately
-        login("p4csvok1", "Pass1234!");
-
-        // 2. Excel (.xlsx) import: row 2 valid, row 3 invalid password length
+        // 2. Excel (.xlsx) import: row 2 valid, row 3 invalid email
         byte[] excelBytes = buildImportWorkbook();
         MockMultipartFile xlsxFile = new MockMultipartFile(
                 "file", "users.xlsx",
@@ -214,7 +213,7 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(jsonPath("$.successCount").value(1))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].rowNo").value(3))
-                .andExpect(jsonPath("$.errors[0].fieldName").value("Password"));
+                .andExpect(jsonPath("$.errors[0].fieldName").value("E-Mail"));
 
         assertThat(userRepository.findByUsername("p4xlsok1")).isPresent();
 
@@ -224,14 +223,12 @@ class Phase4ImportExportIntegrationTest {
                 <users>
                   <user>
                     <username>p4xmlok1</username>
-                    <password>Pass1234!</password>
                     <firstName>Hanako</firstName>
                     <lastName>Sato</lastName>
                     <email>p4xmlok1@example.com</email>
                   </user>
                   <user>
                     <username>p4xmlbad</username>
-                    <password>Pass1234!</password>
                     <firstName>Dup</firstName>
                     <lastName>Mail</lastName>
                     <email>admin@foo.bar</email>
@@ -251,6 +248,8 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(jsonPath("$.errors[0].fieldName").value("E-Mail"));
 
         assertThat(userRepository.findByUsername("p4xmlok1")).isPresent();
+        assertThat(greenMail.waitForIncomingEmail(5000, 3)).isTrue();
+        assertThat(greenMail.getReceivedMessages()).hasSize(3);
     }
 
     @Test
@@ -259,8 +258,8 @@ class Phase4ImportExportIntegrationTest {
 
         // Ensure known user with distinct firstName / lastName exists
         String seedCsv = """
-                "username","password","firstName","lastName","email"
-                "p4expusr","Pass1234!","FirstLabel","LastLabel","p4expusr@example.com"
+                "username","firstName","lastName","email"
+                "p4expusr","FirstLabel","LastLabel","p4expusr@example.com"
                 """;
         mockMvc.perform(admin.applyWithCsrf(multipart("/api/admin/users/import")
                         .file(new MockMultipartFile("file", "seed.csv", "text/csv", seedCsv.getBytes(StandardCharsets.UTF_8)))
@@ -268,9 +267,12 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(status().isOk());
 
         // Japanese CSV export (MIG-05 & MIG-08)
-        byte[] csvBytes = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
+        MvcResult csvResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "csv")
                         .header("Accept-Language", "ja"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] csvBytes = mockMvc.perform(asyncDispatch(csvResult))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("users.csv")))
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.containsString("text/csv")))
@@ -290,9 +292,12 @@ class Phase4ImportExportIntegrationTest {
         }
 
         // Japanese Excel export (MIG-05 & MIG-08)
-        byte[] xlsxBytes = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
+        MvcResult xlsxResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "xlsx")
                         .header("Accept-Language", "ja"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] xlsxBytes = mockMvc.perform(asyncDispatch(xlsxResult))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("users.xlsx")))
                 .andExpect(header().string(
@@ -327,8 +332,11 @@ class Phase4ImportExportIntegrationTest {
         }
 
         // XML export (MIG-08)
-        byte[] xmlBytes = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
+        MvcResult xmlResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "xml"))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        byte[] xmlBytes = mockMvc.perform(asyncDispatch(xmlResult))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("users.xml")))
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, org.hamcrest.Matchers.containsString("application/xml")))
@@ -363,14 +371,15 @@ class Phase4ImportExportIntegrationTest {
                         .content("""
                                 {
                                   "username": "p4mailja",
-                                  "password": "Password123",
-                                  "confirmPassword": "Password123",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
                                   "firstName": "太郎",
                                   "email": "p4mailja@example.com"
                                 }
                                 """))
                 .andExpect(status().isCreated());
 
+        assertThat(greenMail.waitForIncomingEmail(5000, 1)).isTrue();
         MimeMessage[] messages = greenMail.getReceivedMessages();
         assertThat(messages).hasSize(1);
         assertThat(messages[0].getSubject()).isEqualTo("[Foundry] ユーザ登録");
@@ -385,24 +394,21 @@ class Phase4ImportExportIntegrationTest {
             Sheet sheet = workbook.createSheet("users");
             Row header = sheet.createRow(0);
             header.createCell(0).setCellValue("Username");
-            header.createCell(1).setCellValue("Password");
-            header.createCell(2).setCellValue("First Name");
-            header.createCell(3).setCellValue("Last Name");
-            header.createCell(4).setCellValue("E-Mail");
+            header.createCell(1).setCellValue("First Name");
+            header.createCell(2).setCellValue("Last Name");
+            header.createCell(3).setCellValue("E-Mail");
 
             Row validRow = sheet.createRow(1);
             validRow.createCell(0).setCellValue("p4xlsok1");
-            validRow.createCell(1).setCellValue("Pass1234!");
-            validRow.createCell(2).setCellValue("Excel");
-            validRow.createCell(3).setCellValue("User");
-            validRow.createCell(4).setCellValue("p4xlsok1@example.com");
+            validRow.createCell(1).setCellValue("Excel");
+            validRow.createCell(2).setCellValue("User");
+            validRow.createCell(3).setCellValue("p4xlsok1@example.com");
 
             Row invalidRow = sheet.createRow(2);
             invalidRow.createCell(0).setCellValue("p4xlsbad");
-            invalidRow.createCell(1).setCellValue("123"); // too short
-            invalidRow.createCell(2).setCellValue("Short");
-            invalidRow.createCell(3).setCellValue("Pass");
-            invalidRow.createCell(4).setCellValue("p4xlsbad@example.com");
+            invalidRow.createCell(1).setCellValue("Bad");
+            invalidRow.createCell(2).setCellValue("Mail");
+            invalidRow.createCell(3).setCellValue("invalid-email");
 
             workbook.write(out);
             return out.toByteArray();

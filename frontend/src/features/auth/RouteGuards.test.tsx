@@ -31,11 +31,20 @@ const adminUser: AuthUser = {
 };
 
 function renderWithUser(path: string, user: AuthUser | null) {
-  vi.spyOn(apiClient, "GET").mockResolvedValue({
-    data: user ?? undefined,
-    error: undefined,
-    response: new Response(null, { status: user ? 200 : 401 }),
-  } as never);
+  vi.spyOn(apiClient, "GET").mockImplementation(async (apiPath) => {
+    if (apiPath === "/api/admin/summary") {
+      return {
+        data: { totalUsers: 2, enabledUsers: 2, disabledUsers: 0, lockedUsers: 0, activeUsers: 1 },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      } as never;
+    }
+    return {
+      data: user ?? undefined,
+      error: undefined,
+      response: new Response(null, { status: user ? 200 : 401 }),
+    } as never;
+  });
 
   const client = createAppQueryClient();
   return render(

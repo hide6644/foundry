@@ -8,6 +8,7 @@ export type CsrfTokenData = components["schemas"]["CsrfTokenResponse"];
 export type RoleOption = components["schemas"]["RoleOptionResponse"];
 export type ActiveUserItem = components["schemas"]["ActiveUserResponse"];
 export type ActiveUsersData = components["schemas"]["ActiveUsersResponse"];
+export type AdminSummary = components["schemas"]["AdminSummaryResponse"];
 export type UserSummary = components["schemas"]["UserSummaryResponse"];
 export type PagedUserSummary = components["schemas"]["PagedResponseUserSummaryResponse"];
 export type BulkDeleteUsersResult = components["schemas"]["BulkDeleteUsersResponse"];

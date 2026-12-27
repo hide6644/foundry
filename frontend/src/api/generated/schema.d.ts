@@ -170,8 +170,7 @@ export interface paths {
         put?: never;
         /** Create a user as administrator */
         post: operations["createAdminUser"];
-        /** Bulk delete users */
-        delete: operations["deleteAdminUsers"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -194,6 +193,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk soft-delete users */
+        post: operations["bulkDeleteAdminUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reload": {
         parameters: {
             query?: never;
@@ -203,7 +219,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reload master options cache */
+        /**
+         * Reload master options cache (deprecated: Redis TTL auto-refreshes)
+         * @deprecated
+         */
         post: operations["reloadMaster"];
         delete?: never;
         options?: never;
@@ -296,6 +315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get admin dashboard summary metrics */
+        get: operations["getAdminSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/roles": {
         parameters: {
             query?: never;
@@ -372,6 +408,11 @@ export interface components {
             accountLocked: boolean;
             /**
              * Format: date-time
+             * @description Temporary lockout expiration timestamp (UTC)
+             */
+            lockedUntil?: string;
+            /**
+             * Format: date-time
              * @description Account expiration timestamp (UTC)
              */
             accountExpiredDate?: string;
@@ -392,7 +433,7 @@ export interface components {
         PasswordChangeRequest: {
             /** @description Current password */
             currentPassword: string;
-            /** @description New password (6-80 characters) */
+            /** @description New password (10-80 characters, not commonly weak) */
             newPassword: string;
             /** @description Confirmation password matching newPassword */
             confirmPassword: string;
@@ -437,9 +478,9 @@ export interface components {
         };
         /** @description Self-service signup request payload */
         SignupRequest: {
-            /** @description Username (6-16 basic latin characters) */
+            /** @description Username (3-32 characters: letters, digits, ., _, -) */
             username: string;
-            /** @description Password (6-80 characters) */
+            /** @description Password (10-80 characters, not commonly weak) */
             password: string;
             /** @description Confirmation password matching password */
             confirmPassword: string;
@@ -466,7 +507,7 @@ export interface components {
             username: string;
             /** @description One-time password reset token */
             token: string;
-            /** @description New password (6-80 characters) */
+            /** @description New password (10-80 characters, not commonly weak) */
             newPassword: string;
             /** @description Confirmation password matching newPassword */
             confirmPassword: string;
@@ -493,9 +534,9 @@ export interface components {
         };
         /** @description Admin user creation request payload */
         AdminUserCreateRequest: {
-            /** @description Username (6-16 basic latin characters) */
+            /** @description Username (3-32 characters: letters, digits, ., _, -) */
             username: string;
-            /** @description Password (6-80 characters) */
+            /** @description Password (10-80 characters, not commonly weak) */
             password: string;
             /** @description Confirmation password matching password */
             confirmPassword: string;
@@ -566,6 +607,21 @@ export interface components {
             /** @description Row-level validation errors */
             errors: components["schemas"]["ImportErrorDetail"][];
         };
+        /** @description Bulk delete users request payload */
+        BulkDeleteUsersRequest: {
+            /** @description User IDs to delete */
+            userIds: number[];
+        };
+        /** @description Bulk delete users response */
+        BulkDeleteUsersResponse: {
+            /**
+             * Format: int32
+             * @description Number of deleted user records
+             */
+            deletedCount: number;
+            /** @description Whether the currently authenticated user was deleted and session invalidated */
+            selfDeleted: boolean;
+        };
         /** @description Service health check response */
         HealthResponse: {
             /**
@@ -590,9 +646,9 @@ export interface components {
             valid: boolean;
         };
         CsrfToken: {
+            headerName?: string;
             parameterName?: string;
             token?: string;
-            headerName?: string;
         };
         /** @description CSRF token metadata for SPA clients */
         CsrfTokenResponse: {
@@ -650,6 +706,35 @@ export interface components {
             /** @description Assigned role names */
             roles: string[];
         };
+        StreamingResponseBody: unknown;
+        /** @description Admin dashboard summary metrics */
+        AdminSummaryResponse: {
+            /**
+             * Format: int64
+             * @description Total active (non-deleted) user count
+             */
+            totalUsers: number;
+            /**
+             * Format: int64
+             * @description Enabled user count
+             */
+            enabledUsers: number;
+            /**
+             * Format: int64
+             * @description Disabled user count
+             */
+            disabledUsers: number;
+            /**
+             * Format: int64
+             * @description Locked user count (permanent or timed)
+             */
+            lockedUsers: number;
+            /**
+             * Format: int32
+             * @description Currently active online user count
+             */
+            activeUsers: number;
+        };
         /** @description Role select option */
         RoleOptionResponse: {
             /**
@@ -679,21 +764,6 @@ export interface components {
             count: number;
             /** @description Unique active users list */
             users: components["schemas"]["ActiveUserResponse"][];
-        };
-        /** @description Bulk delete users request payload */
-        BulkDeleteUsersRequest: {
-            /** @description User IDs to delete */
-            userIds: number[];
-        };
-        /** @description Bulk delete users response */
-        BulkDeleteUsersResponse: {
-            /**
-             * Format: int32
-             * @description Number of deleted user records
-             */
-            deletedCount: number;
-            /** @description Whether the currently authenticated user was deleted and session invalidated */
-            selfDeleted: boolean;
         };
         /** @description Standard API error response */
         ErrorResponse: {
@@ -1007,30 +1077,6 @@ export interface operations {
             };
         };
     };
-    deleteAdminUsers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkDeleteUsersRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkDeleteUsersResponse"];
-                };
-            };
-        };
-    };
     importAdminUsers: {
         parameters: {
             query?: never;
@@ -1051,6 +1097,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserImportResponse"];
+                };
+            };
+        };
+    };
+    bulkDeleteAdminUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteUsersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteUsersResponse"];
                 };
             };
         };
@@ -1164,6 +1234,8 @@ export interface operations {
         parameters: {
             query: {
                 format: string;
+                username?: string;
+                email?: string;
             };
             header?: never;
             path?: never;
@@ -1177,7 +1249,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "*/*": components["schemas"]["StreamingResponseBody"];
+                };
+            };
+        };
+    };
+    getAdminSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSummaryResponse"];
                 };
             };
         };

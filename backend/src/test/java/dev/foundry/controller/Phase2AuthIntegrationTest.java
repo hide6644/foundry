@@ -230,8 +230,10 @@ class Phase2AuthIntegrationTest {
         }
 
         assertThat(userRepository.findByUsername("locktestusr")).get()
-                .extracting(User::isAccountLocked)
-                .isEqualTo(true);
+                .satisfies(locked -> {
+                    assertThat(locked.isAccountLocked()).isFalse();
+                    assertThat(locked.getLockedUntil()).isAfter(Instant.now());
+                });
 
         CookieJar afterLockJar = new CookieJar();
         String afterLockCsrf = fetchCsrf(afterLockJar);
@@ -240,6 +242,24 @@ class Phase2AuthIntegrationTest {
                         .content("{\"username\":\"locktestusr\",\"password\":\"ValidPass123\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
+
+        // REF-03: Once locked_until expires, user can log in again without admin unlock
+        User lockedUser = userRepository.findByUsername("locktestusr").orElseThrow();
+        lockedUser.setLockedUntil(Instant.now().minusSeconds(1));
+        userRepository.saveAndFlush(lockedUser);
+
+        CookieJar recoveredJar = new CookieJar();
+        String recoveredCsrf = fetchCsrf(recoveredJar);
+        mockMvc.perform(applyCsrf(recoveredJar, recoveredCsrf, post("/api/auth/login"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"locktestusr\",\"password\":\"ValidPass123\",\"rememberMe\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("locktestusr"))
+                .andExpect(jsonPath("$.lockedUntil").doesNotExist());
+
+        assertThat(userRepository.findByUsername("locktestusr")).get()
+                .extracting(User::getLockedUntil)
+                .isNull();
     }
 
     @Test
@@ -253,8 +273,8 @@ class Phase2AuthIntegrationTest {
                         .content("""
                                 {
                                   "username": "administrator",
-                                  "password": "Password123",
-                                  "confirmPassword": "Password123",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
                                   "firstName": "Dup",
                                   "email": "admin@foo.bar"
                                 }
@@ -263,14 +283,30 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors.length()").value(2));
 
-        // Valid signup creates disabled user and sends verification email
+        // REF-02 & REF-04: Weak password and disallowed username symbols rejected
+        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "bad!user",
+                                  "password": "Password123",
+                                  "confirmPassword": "Password123",
+                                  "firstName": "Bad",
+                                  "email": "baduser@example.com"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.fieldErrors[*].field", org.hamcrest.Matchers.hasItems("username", "password")));
+
+        // Valid signup creates disabled user with no default credentials expiry (REF-01) and sends email
         mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "username": "NewSignup1",
-                                  "password": "Password123",
-                                  "confirmPassword": "Password123",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
                                   "firstName": "Taro",
                                   "lastName": "Yamada",
                                   "email": "newsignup1@example.com"
@@ -281,12 +317,41 @@ class Phase2AuthIntegrationTest {
 
         User saved = userRepository.findByUsername("newsignup1").orElseThrow();
         assertThat(saved.isEnabled()).isFalse();
-        assertThat(saved.getCredentialsExpiredDate()).isNotNull();
+        assertThat(saved.getCredentialsExpiredDate()).isNull();
         assertThat(saved.getRoles()).extracting(Role::getName).containsExactly(Role.USER);
 
+        // REF-04: 32-character username is accepted
+        String maxLenUsername = "valid_user.name-1234567890123456";
+        assertThat(maxLenUsername).hasSize(32);
+        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username": "%s",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
+                                  "firstName": "Max",
+                                  "email": "maxlen32@example.com"
+                                }
+                                """.formatted(maxLenUsername)))
+                .andExpect(status().isCreated());
+        assertThat(userRepository.findByUsername(maxLenUsername)).isPresent();
+
+        assertThat(greenMail.waitForIncomingEmail(5000, 2)).isTrue();
         MimeMessage[] emails = greenMail.getReceivedMessages();
-        assertThat(emails).hasSize(1);
-        String body = emails[0].getContent().toString();
+        assertThat(emails).hasSize(2);
+        String body = java.util.Arrays.stream(emails)
+                .filter(m -> {
+                    try {
+                        return m.getAllRecipients()[0].toString().contains("newsignup1@example.com");
+                    } catch (Exception e) {
+                        return false;
+                    }
+                })
+                .findFirst()
+                .orElseThrow()
+                .getContent()
+                .toString();
         String token = extractToken(body);
         assertThat(token).matches("^[A-Za-z0-9_-]{43}$");
 
@@ -337,6 +402,7 @@ class Phase2AuthIntegrationTest {
                 .andExpect(status().isAccepted())
                 .andReturn()
                 .getResponse();
+        assertThat(greenMail.waitForIncomingEmail(200, 1)).isFalse();
         assertThat(greenMail.getReceivedMessages()).isEmpty();
 
         MockHttpServletResponse knownRes = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/password-recovery"))
@@ -348,6 +414,7 @@ class Phase2AuthIntegrationTest {
         assertThat(knownRes.getContentAsString(StandardCharsets.UTF_8))
                 .isEqualTo(unknownRes.getContentAsString(StandardCharsets.UTF_8));
 
+        assertThat(greenMail.waitForIncomingEmail(5000, 1)).isTrue();
         MimeMessage[] emails = greenMail.getReceivedMessages();
         assertThat(emails).hasSize(1);
         String token = extractToken(emails[0].getContent().toString());
@@ -371,12 +438,13 @@ class Phase2AuthIntegrationTest {
                                 {
                                   "username": "resetuser1",
                                   "token": "%s",
-                                  "newPassword": "NewPassword456",
-                                  "confirmPassword": "NewPassword456"
+                                  "newPassword": "NewStrongPassword456!",
+                                  "confirmPassword": "NewStrongPassword456!"
                                 }
                                 """.formatted(token)))
                 .andExpect(status().isOk());
 
+        assertThat(greenMail.waitForIncomingEmail(5000, 2)).isTrue();
         assertThat(greenMail.getReceivedMessages()).hasSize(2);
 
         // Token cannot be reused
@@ -386,8 +454,8 @@ class Phase2AuthIntegrationTest {
                                 {
                                   "username": "resetuser1",
                                   "token": "%s",
-                                  "newPassword": "AnotherPass789",
-                                  "confirmPassword": "AnotherPass789"
+                                  "newPassword": "AnotherStrongPass789!",
+                                  "confirmPassword": "AnotherStrongPass789!"
                                 }
                                 """.formatted(token)))
                 .andExpect(status().isBadRequest())
@@ -396,7 +464,7 @@ class Phase2AuthIntegrationTest {
         // New password works for login
         mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"resetuser1\",\"password\":\"NewPassword456\",\"rememberMe\":false}"))
+                        .content("{\"username\":\"resetuser1\",\"password\":\"NewStrongPassword456!\",\"rememberMe\":false}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("resetuser1"));
     }
@@ -420,9 +488,9 @@ class Phase2AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "currentPassword": "WrongPassword",
-                                  "newPassword": "UpdatedPass2",
-                                  "confirmPassword": "UpdatedPass2"
+                                  "currentPassword": "WrongPassword!",
+                                  "newPassword": "UpdatedStrongPass2!",
+                                  "confirmPassword": "UpdatedStrongPass2!"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
@@ -435,8 +503,8 @@ class Phase2AuthIntegrationTest {
                         .content("""
                                 {
                                   "currentPassword": "InitialPass1",
-                                  "newPassword": "UpdatedPass2",
-                                  "confirmPassword": "MismatchValue"
+                                  "newPassword": "UpdatedStrongPass2!",
+                                  "confirmPassword": "MismatchValue!"
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
@@ -449,12 +517,13 @@ class Phase2AuthIntegrationTest {
                         .content("""
                                 {
                                   "currentPassword": "InitialPass1",
-                                  "newPassword": "UpdatedPass2",
-                                  "confirmPassword": "UpdatedPass2"
+                                  "newPassword": "UpdatedStrongPass2!",
+                                  "confirmPassword": "UpdatedStrongPass2!"
                                 }
                                 """))
                 .andExpect(status().isOk());
 
+        assertThat(greenMail.waitForIncomingEmail(200, 1)).isFalse();
         assertThat(greenMail.getReceivedMessages()).isEmpty();
         User updated = userRepository.findByUsername("chgpassusr").orElseThrow();
         assertThat(updated.getUpdateUser()).isEqualTo("chgpassusr");
@@ -464,7 +533,7 @@ class Phase2AuthIntegrationTest {
         String reloginCsrf = fetchCsrf(reloginJar);
         mockMvc.perform(applyCsrf(reloginJar, reloginCsrf, post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"chgpassusr\",\"password\":\"UpdatedPass2\",\"rememberMe\":false}"))
+                        .content("{\"username\":\"chgpassusr\",\"password\":\"UpdatedStrongPass2!\",\"rememberMe\":false}"))
                 .andExpect(status().isOk());
     }
 

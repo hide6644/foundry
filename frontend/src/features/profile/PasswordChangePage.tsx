@@ -18,7 +18,7 @@ import {
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
-import { applyApiFieldErrors } from "../../lib/validation";
+import { applyApiFieldErrors, PASSWORD_MIN_LENGTH } from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
 interface PasswordChangeFormValues {
@@ -42,11 +42,11 @@ export function PasswordChangePage() {
         .object({
           currentPassword: z
             .string()
-            .min(6, t("validation.minLength", { min: 6 }))
+            .min(1, t("validation.required"))
             .max(80, t("validation.maxLength", { max: 80 })),
           newPassword: z
             .string()
-            .min(6, t("validation.minLength", { min: 6 }))
+            .min(PASSWORD_MIN_LENGTH, t("validation.minLength", { min: PASSWORD_MIN_LENGTH }))
             .max(80, t("validation.maxLength", { max: 80 })),
           confirmPassword: z
             .string()

@@ -22,6 +22,8 @@ public record AuthUserResponse(
         boolean enabled,
         @Schema(description = "Whether the account is locked", requiredMode = Schema.RequiredMode.REQUIRED)
         boolean accountLocked,
+        @Schema(description = "Temporary lockout expiration timestamp (UTC)")
+        Instant lockedUntil,
         @Schema(description = "Account expiration timestamp (UTC)")
         Instant accountExpiredDate,
         @Schema(description = "Credentials/password expiration timestamp (UTC)")
@@ -44,6 +46,7 @@ public record AuthUserResponse(
                 user.getEmail(),
                 user.isEnabled(),
                 user.isAccountLocked(),
+                user.getLockedUntil(),
                 user.getAccountExpiredDate(),
                 user.getCredentialsExpiredDate(),
                 user.getVersion(),

@@ -20,7 +20,14 @@ import {
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
-import { applyApiFieldErrors, BASIC_LATIN_REGEX } from "../../lib/validation";
+import {
+  applyApiFieldErrors,
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
+  USERNAME_REGEX,
+} from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
 interface AdminUserFormValues {
@@ -46,13 +53,6 @@ const ADMIN_USER_FIELDS = [
   "email",
   "roles",
 ] as const;
-
-function defaultCredentialsExpiryIso(): string {
-  const date = new Date();
-  date.setDate(date.getDate() + 60);
-  date.setSeconds(0, 0);
-  return date.toISOString();
-}
 
 export function UserFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -105,9 +105,9 @@ export function UserFormPage() {
       username: z
         .string()
         .trim()
-        .min(6, t("validation.minLength", { min: 6 }))
-        .max(16, t("validation.maxLength", { max: 16 }))
-        .regex(BASIC_LATIN_REGEX, t("validation.basicLatin")),
+        .min(USERNAME_MIN_LENGTH, t("validation.minLength", { min: USERNAME_MIN_LENGTH }))
+        .max(USERNAME_MAX_LENGTH, t("validation.maxLength", { max: USERNAME_MAX_LENGTH }))
+        .regex(USERNAME_REGEX, t("validation.usernameFormat")),
       password: z.string().optional(),
       confirmPassword: z.string().optional(),
       firstName: z
@@ -125,7 +125,7 @@ export function UserFormPage() {
         .trim()
         .min(1, t("validation.required"))
         .email(t("validation.email"))
-        .max(64, t("validation.maxLength", { max: 64 })),
+        .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
       enabled: z.boolean(),
       accountLocked: z.boolean(),
       accountExpiredDate: z.string().optional(),
@@ -140,10 +140,10 @@ export function UserFormPage() {
     return base.superRefine((vals, ctx) => {
       const password = vals.password ?? "";
       const confirmPassword = vals.confirmPassword ?? "";
-      if (password.length < 6) {
+      if (password.length < PASSWORD_MIN_LENGTH) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: t("validation.minLength", { min: 6 }),
+          message: t("validation.minLength", { min: PASSWORD_MIN_LENGTH }),
           path: ["password"],
         });
       } else if (password.length > 80) {
@@ -190,7 +190,7 @@ export function UserFormPage() {
       enabled: true,
       accountLocked: false,
       accountExpiredDate: undefined,
-      credentialsExpiredDate: isEditMode ? undefined : defaultCredentialsExpiryIso(),
+      credentialsExpiredDate: undefined,
       roles: isEditMode ? [] : ["ROLE_USER"],
     },
   });

@@ -1,7 +1,6 @@
 package dev.foundry.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -16,6 +15,7 @@ import dev.foundry.domain.User;
 import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.service.AdminSystemService;
 import dev.foundry.support.PostgresTestContainerConfig;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
@@ -95,6 +95,7 @@ class Phase3UserAndAdminIntegrationTest {
             redisTemplate.delete(failureKeys);
         }
         redisTemplate.delete(ActiveUserTracker.ACTIVE_USERS_KEY);
+        redisTemplate.delete(AdminSystemService.ROLES_CACHE_KEY);
     }
 
     @Test
@@ -111,8 +112,8 @@ class Phase3UserAndAdminIntegrationTest {
                         .content("""
                                 {
                                   "username": "hackuser",
-                                  "password": "Password123",
-                                  "confirmPassword": "Password123",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
                                   "firstName": "Hack",
                                   "email": "hack@example.com",
                                   "roles": ["ROLE_ADMIN"]
@@ -138,10 +139,14 @@ class Phase3UserAndAdminIntegrationTest {
                                 """.formatted(regular.getVersion())))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(client.applyWithCsrf(delete("/api/admin/users"))
+        mockMvc.perform(client.applyWithCsrf(post("/api/admin/users/bulk-delete"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[" + regular.getId() + "]}"))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(client.apply(get("/api/admin/summary")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
         mockMvc.perform(client.apply(get("/api/admin/active-users")))
                 .andExpect(status().isForbidden());
@@ -278,8 +283,8 @@ class Phase3UserAndAdminIntegrationTest {
                         .content("""
                                 {
                                   "username": "p3created",
-                                  "password": "Password123",
-                                  "confirmPassword": "Password123",
+                                  "password": "StrongPassword123!",
+                                  "confirmPassword": "StrongPassword123!",
                                   "firstName": "Created",
                                   "lastName": "User",
                                   "email": "p3created@example.com",
@@ -300,6 +305,7 @@ class Phase3UserAndAdminIntegrationTest {
         long createdId = createdJson.get("id").asLong();
         long initialVersion = createdJson.get("version").asLong();
 
+        assertThat(greenMail.waitForIncomingEmail(5000, 1)).isTrue();
         MimeMessage[] emails = greenMail.getReceivedMessages();
         assertThat(emails).hasSize(1);
         assertThat(emails[0].getContent().toString()).contains("/password-reset?username=p3created&token=");
@@ -377,25 +383,40 @@ class Phase3UserAndAdminIntegrationTest {
 
         SessionClient admin = login("p3selfadm", "Pass1234!");
 
-        mockMvc.perform(admin.applyWithCsrf(delete("/api/admin/users"))
+        mockMvc.perform(admin.applyWithCsrf(post("/api/admin/users/bulk-delete"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[" + target1.getId() + "," + target2.getId() + "]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedCount").value(2))
                 .andExpect(jsonPath("$.selfDeleted").value(false));
 
-        assertThat(userRepository.findById(target1.getId())).isEmpty();
-        assertThat(userRepository.findById(target2.getId())).isEmpty();
+        assertThat(userRepository.findByIdAndDeletedAtIsNull(target1.getId())).isEmpty();
+        assertThat(userRepository.findById(target1.getId())).get()
+                .satisfies(u -> {
+                    assertThat(u.isDeleted()).isTrue();
+                    assertThat(u.isEnabled()).isFalse();
+                });
+        assertThat(userRepository.findByIdAndDeletedAtIsNull(target2.getId())).isEmpty();
+        assertThat(userRepository.findById(target2.getId())).get()
+                .satisfies(u -> {
+                    assertThat(u.isDeleted()).isTrue();
+                    assertThat(u.isEnabled()).isFalse();
+                });
 
         // Self delete invalidates session and removes from active users (MIG-13)
-        mockMvc.perform(admin.applyWithCsrf(delete("/api/admin/users"))
+        mockMvc.perform(admin.applyWithCsrf(post("/api/admin/users/bulk-delete"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[" + selfAdmin.getId() + "]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedCount").value(1))
                 .andExpect(jsonPath("$.selfDeleted").value(true));
 
-        assertThat(userRepository.findById(selfAdmin.getId())).isEmpty();
+        assertThat(userRepository.findByIdAndDeletedAtIsNull(selfAdmin.getId())).isEmpty();
+        assertThat(userRepository.findById(selfAdmin.getId())).get()
+                .satisfies(u -> {
+                    assertThat(u.isDeleted()).isTrue();
+                    assertThat(u.isEnabled()).isFalse();
+                });
         assertThat(activeUserTracker.getActiveUsers())
                 .extracting(ActiveUserTracker.ActiveUserEntry::username)
                 .doesNotContain("p3selfadm");
@@ -414,6 +435,12 @@ class Phase3UserAndAdminIntegrationTest {
         mockMvc.perform(admin.apply(get("/api/admin/active-users")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(2));
+
+        mockMvc.perform(admin.apply(get("/api/admin/summary")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalUsers").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.enabledUsers").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)))
+                .andExpect(jsonPath("$.activeUsers").value(2));
 
         mockMvc.perform(admin.apply(get("/api/admin/roles")))
                 .andExpect(status().isOk())

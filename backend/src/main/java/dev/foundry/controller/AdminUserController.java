@@ -9,6 +9,7 @@ import dev.foundry.dto.response.BulkDeleteUsersResponse;
 import dev.foundry.dto.response.PagedResponse;
 import dev.foundry.dto.response.UserSummaryResponse;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.FoundryUserDetails;
 import dev.foundry.service.AdminUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,9 +30,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.context.SecurityContextRepository;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,13 +49,13 @@ public class AdminUserController {
     private final AdminUserService adminUserService;
     private final SecurityContextRepository securityContextRepository;
     private final ActiveUserTracker activeUserTracker;
-    private final TokenBasedRememberMeServices rememberMeServices;
+    private final FoundryRememberMeServices rememberMeServices;
 
     public AdminUserController(
             AdminUserService adminUserService,
             SecurityContextRepository securityContextRepository,
             ActiveUserTracker activeUserTracker,
-            TokenBasedRememberMeServices rememberMeServices
+            FoundryRememberMeServices rememberMeServices
     ) {
         this.adminUserService = adminUserService;
         this.securityContextRepository = securityContextRepository;
@@ -123,9 +122,9 @@ public class AdminUserController {
         return AuthUserResponse.from(updated);
     }
 
-    @DeleteMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "Bulk delete users", operationId = "deleteAdminUsers")
-    public BulkDeleteUsersResponse deleteUsers(
+    @PostMapping(value = "/bulk-delete", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Bulk soft-delete users", operationId = "bulkDeleteAdminUsers")
+    public BulkDeleteUsersResponse bulkDeleteUsers(
             @Valid @RequestBody BulkDeleteUsersRequest deleteRequest,
             @AuthenticationPrincipal FoundryUserDetails currentUser,
             HttpServletRequest request,

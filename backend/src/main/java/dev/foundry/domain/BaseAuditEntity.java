@@ -15,7 +15,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 public abstract class BaseAuditEntity {
 
     @CreatedBy
-    @Column(name = "create_user", length = 16, updatable = false)
+    @Column(name = "create_user", length = 32, updatable = false)
     private String createUser;
 
     @CreatedDate
@@ -23,7 +23,7 @@ public abstract class BaseAuditEntity {
     private Instant createDate;
 
     @LastModifiedBy
-    @Column(name = "update_user", length = 16)
+    @Column(name = "update_user", length = 32)
     private String updateUser;
 
     @LastModifiedDate

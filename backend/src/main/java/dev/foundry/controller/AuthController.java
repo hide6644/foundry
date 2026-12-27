@@ -10,6 +10,7 @@ import dev.foundry.dto.response.CsrfTokenResponse;
 import dev.foundry.dto.response.MessageResponse;
 import dev.foundry.dto.response.TokenValidationResponse;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.FoundryUserDetails;
 import dev.foundry.security.LoginLockoutService;
 import dev.foundry.service.AuthService;
@@ -33,7 +34,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,7 +50,7 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
-    private final TokenBasedRememberMeServices rememberMeServices;
+    private final FoundryRememberMeServices rememberMeServices;
     private final LoginLockoutService loginLockoutService;
     private final ActiveUserTracker activeUserTracker;
     private final AuthService authService;
@@ -59,7 +59,7 @@ public class AuthController {
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
-            TokenBasedRememberMeServices rememberMeServices,
+            FoundryRememberMeServices rememberMeServices,
             LoginLockoutService loginLockoutService,
             ActiveUserTracker activeUserTracker,
             AuthService authService,
@@ -106,6 +106,7 @@ public class AuthController {
 
         FoundryUserDetails userDetails = (FoundryUserDetails) authentication.getPrincipal();
         loginLockoutService.clearFailures(userDetails.getUsername());
+        loginLockoutService.clearLockoutOnSuccess(userDetails.getId());
 
         HttpSession session = establishAuthenticatedSession(authentication, request, response);
         activeUserTracker.recordLogin(session.getId(), userDetails);

@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { ensureCsrfToken, readCookie } from "../../api/client";
@@ -112,6 +112,33 @@ export function UserImportPage() {
     { value: "CSV", label: "CSV" },
   ];
 
+  const isJapanese = getAppLanguage() === "ja";
+  const csvSample = isJapanese
+    ? `"ユーザ名","名前","名字","ｅメール"\n"taro_yamada","太郎","山田","taro.yamada@example.com"\n`
+    : `"Username","First Name","Last Name","E-Mail"\n"jane_doe","Jane","Doe","jane.doe@example.com"\n`;
+  const xmlSample = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<users>
+  <user>
+    <username>jane_doe</username>
+    <firstName>Jane</firstName>
+    <lastName>Doe</lastName>
+    <email>jane.doe@example.com</email>
+  </user>
+</users>
+`;
+
+  const downloadSample = (filename: string, content: string, contentType: string) => {
+    const blob = new Blob([content], { type: contentType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AppLayout showAdminSidebar>
       <div className="space-y-6">
@@ -154,6 +181,52 @@ export function UserImportPage() {
                   ))}
                 </div>
               </fieldset>
+
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+                <h3 className="font-semibold text-slate-900">
+                  {t("screens.adminUserImport.formatGuideTitle")}
+                </h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  {t("screens.adminUserImport.formatGuideDescription")}
+                </p>
+                <p className="mt-2 text-xs">
+                  <span className="font-medium text-slate-800">
+                    {t("screens.adminUserImport.columnsLabel")}:
+                  </span>{" "}
+                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-slate-800">
+                    username, firstName, lastName, email
+                  </code>
+                </p>
+                {fileType === "EXCEL" ? (
+                  <p className="mt-2 text-xs text-slate-600">
+                    {t("screens.adminUserImport.excelTip")}
+                  </p>
+                ) : (
+                  <pre className="mt-2 overflow-x-auto rounded border border-slate-200 bg-white p-2.5 font-mono text-xs text-slate-800">
+                    {fileType === "CSV" ? csvSample : xmlSample}
+                  </pre>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => downloadSample("users-import-sample.csv", csvSample, "text/csv;charset=utf-8")}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("screens.adminUserImport.sampleDownloadCsv")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => downloadSample("users-import-sample.xml", xmlSample, "application/xml;charset=utf-8")}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t("screens.adminUserImport.sampleDownloadXml")}</span>
+                  </Button>
+                </div>
+              </div>
 
               <div className="space-y-1">
                 <Label htmlFor="import-file-display">{t("screens.adminUserImport.file")}</Label>

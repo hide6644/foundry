@@ -50,11 +50,12 @@
   "paging": {
     "noItemsFound": "検索結果は0件です。",
     "allItemsFound": "検索結果は{{total}}件です。",
-    "someItemsFound": "検索結果は{{total}}件です。{{from}}件～{{to}}件目を表示しています。"
+    "someItemsFound": "検索結果は{{total}}件です。{{from}}件～{{to}}件目を表示しています。",
+    "pageSize": "表示件数"
   },
   "validation": {
     "required": "入力必須項目です。",
-    "basicLatin": "半角英数記号で入力してください。",
+    "usernameFormat": "半角英数字および記号（. _ -）で入力してください。",
     "minLength": "{{min}}文字以上で入力してください。",
     "maxLength": "{{max}}文字以下で入力してください。",
     "email": "正しいメールアドレス形式で入力してください。",
@@ -130,7 +131,13 @@
     },
     "adminTop": {
       "title": "管理トップ画面",
-      "description": "サイドバーまたは下のリンクから管理機能を選択してください。"
+      "description": "サイドバーまたは下のリンクから管理機能を選択してください。",
+      "summaryTitle": "システム概要",
+      "totalUsers": "総ユーザ数",
+      "enabledUsers": "有効",
+      "disabledUsers": "無効",
+      "lockedUsers": "ロック中",
+      "activeUsers": "オンライン中"
     },
     "adminMaster": {
       "title": "マスタメンテ画面",
@@ -144,6 +151,13 @@
       "chooseOne": "ユーザを選択してください。",
       "chooseOnlyOne": "更新対象は1件のみ選択してください。",
       "confirmDelete": "選択した {{count}} 件のユーザを削除しますか？",
+      "confirmDeleteTitle": "削除の確認",
+      "confirmDeleteSingle": "ユーザ {{username}} を削除しますか？",
+      "actions": "操作",
+      "editRow": "{{username}} を編集",
+      "deleteRow": "{{username}} を削除",
+      "deleteSelected": "選択削除 ({{count}})",
+      "sortBy": "{{column}} で並び替え",
       "deleted": "{{count}} 件のユーザを削除しました。",
       "selfDeleted": "自身のアカウントが削除されたため、ログアウトしました。",
       "exportTitle": "ユーザ出力",
@@ -166,7 +180,13 @@
     },
     "adminUserImport": {
       "title": "ユーザ取込画面",
-      "description": "CSV・Excel・XML ファイル（2MB以下）からユーザを一括登録します。",
+      "description": "CSV・Excel・XML ファイル（4列・パスワード不要・2MB以下）からユーザを一括登録し、招待メールを送信します。",
+      "formatGuideTitle": "取込ファイルレイアウト（4列・パスワード不要）",
+      "formatGuideDescription": "エクスポートと同一の4列（ユーザ名・名前・名字・ｅメール）で取り込みます。取り込んだユーザには初回パスワード設定用の招待メールが送信され、設定後にアカウントが有効化されます。",
+      "columnsLabel": "列構成",
+      "sampleDownloadCsv": "CSV サンプルをダウンロード",
+      "sampleDownloadXml": "XML サンプルをダウンロード",
+      "excelTip": "Excel（.xlsx）は1行目に4列のヘッダー（ユーザ名・名前・名字・ｅメール）、2行目以降にユーザデータを記載してください。",
       "fileType": "取込ファイル形式",
       "file": "取込ファイル",
       "noFileSelected": "ファイルが選択されていません",
