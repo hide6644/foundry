@@ -32,7 +32,7 @@ export function ActiveUsersPage() {
   const users = data?.users ?? [];
 
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout showAdminSidebar title={t("screens.activeUsers.title")}>
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">

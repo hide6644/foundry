@@ -33,35 +33,40 @@ export function AdminTopPage() {
       value: summary?.totalUsers ?? "—",
       icon: Users,
       tone: "text-sky-700 bg-sky-50",
+      to: "/admin/master/users",
     },
     {
       label: t("screens.adminTop.enabledUsers"),
       value: summary?.enabledUsers ?? "—",
       icon: UserCheck,
       tone: "text-emerald-700 bg-emerald-50",
+      to: "/admin/master/users",
     },
     {
       label: t("screens.adminTop.disabledUsers"),
       value: summary?.disabledUsers ?? "—",
       icon: UserX,
       tone: "text-amber-700 bg-amber-50",
+      to: "/admin/master/users",
     },
     {
       label: t("screens.adminTop.lockedUsers"),
       value: summary?.lockedUsers ?? "—",
       icon: Lock,
       tone: "text-red-700 bg-red-50",
+      to: "/admin/master/users",
     },
     {
       label: t("screens.adminTop.activeUsers"),
       value: summary?.activeUsers ?? "—",
       icon: Activity,
       tone: "text-indigo-700 bg-indigo-50",
+      to: "/admin/active-users",
     },
   ];
 
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout showAdminSidebar title={t("screens.adminTop.title")}>
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -72,9 +77,10 @@ export function AdminTopPage() {
               {metricCards.map((metric) => {
                 const Icon = metric.icon;
                 return (
-                  <div
+                  <Link
                     key={metric.label}
-                    className="rounded-lg border border-slate-200 bg-white p-3.5"
+                    to={metric.to}
+                    className="rounded-lg border border-slate-200 bg-white p-3.5 transition-colors hover:border-sky-300 hover:bg-sky-50/40"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-600">{metric.label}</span>
@@ -85,7 +91,7 @@ export function AdminTopPage() {
                     <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
                       {metric.value}
                     </p>
-                  </div>
+                  </Link>
                 );
               })}
             </div>

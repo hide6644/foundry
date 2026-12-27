@@ -24,7 +24,7 @@ export function AlertBanner() {
   }
 
   return (
-    <div className="space-y-2" role="region" aria-live="polite">
+    <div className="mb-4 space-y-2" role="region" aria-live="polite">
       {messages.map((msg) => {
         const Icon = variantIcon[msg.variant];
         return (

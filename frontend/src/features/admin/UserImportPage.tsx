@@ -118,8 +118,8 @@ export function UserImportPage() {
 
   const isJapanese = getAppLanguage() === "ja";
   const csvSample = isJapanese
-    ? `"ユーザ名","名前","名字","ｅメール"\n"taro_yamada","太郎","山田","taro.yamada@example.com"\n`
-    : `"Username","First Name","Last Name","E-Mail"\n"jane_doe","Jane","Doe","jane.doe@example.com"\n`;
+    ? `"ユーザ名","名","姓","メールアドレス"\n"taro_yamada","太郎","山田","taro.yamada@example.com"\n`
+    : `"Username","First Name","Last Name","Email"\n"jane_doe","Jane","Doe","jane.doe@example.com"\n`;
   const xmlSample = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <users>
   <user>
@@ -136,7 +136,7 @@ export function UserImportPage() {
   };
 
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout showAdminSidebar title={t("screens.adminUserImport.title")}>
       <div className="space-y-6">
         <Card>
           <CardHeader>
@@ -258,7 +258,7 @@ export function UserImportPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <Button type="submit" disabled={uploading}>
+                <Button type="submit" loading={uploading}>
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   <span>{t("button.upload")}</span>
                 </Button>

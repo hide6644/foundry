@@ -22,8 +22,8 @@ describe("LanguageSwitcher and i18n", () => {
     await waitFor(() => expect(document.documentElement.lang).toBe("en"));
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
     expect(screen.getByRole("button", { name: "Language" })).toHaveTextContent("日本語");
-    expect(i18n.t("user.accountExpiredDate")).toBe("Account Expire Date");
-    expect(i18n.t("user.credentialsExpiredDate")).toBe("Password Expire Date");
+    expect(i18n.t("user.accountExpiredDate")).toBe("Account Expiration Date");
+    expect(i18n.t("user.credentialsExpiredDate")).toBe("Password Expiration Date");
 
     fireEvent.click(screen.getByRole("button", { name: "Language" }));
     await waitFor(() => expect(document.documentElement.lang).toBe("ja"));

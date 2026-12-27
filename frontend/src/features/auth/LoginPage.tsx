@@ -6,18 +6,14 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 import { apiClient } from "../../api/client";
 import { extractApiError } from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
+import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Button } from "../../components/ui/Button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../../components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/Card";
+import { Checkbox } from "../../components/ui/Checkbox";
 import { Input } from "../../components/ui/Input";
-import { Label } from "../../components/ui/Label";
 import { getCookie, setCookie } from "../../lib/cookies";
 import { useAuth } from "./AuthProvider";
 
@@ -134,67 +130,59 @@ export function LoginPage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout title={t("auth.login.title")}>
       <div className="mx-auto max-w-sm py-8">
         <Card>
           <CardHeader className="text-center">
             <CardTitle>{t("auth.login.heading")}</CardTitle>
-            <CardDescription>{t("auth.login.title")}</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                >
-                  {formError}
-                </div>
-              )}
+              <ConflictAlert message={formError} />
 
-              <div className="space-y-1">
-                <Label htmlFor="login-username">{t("user.username")}</Label>
+              <FormField
+                htmlFor="login-username"
+                label={t("user.username")}
+                required
+                error={errors.username?.message}
+              >
                 <Input
                   id="login-username"
                   autoComplete="username"
+                  {...getFormFieldAria("login-username", errors.username?.message)}
                   {...usernameField}
                   ref={(el) => {
                     usernameField.ref(el);
                     usernameInputRef.current = el;
                   }}
                 />
-                {errors.username && (
-                  <p className="text-xs text-red-600">{errors.username.message}</p>
-                )}
-              </div>
+              </FormField>
 
-              <div className="space-y-1">
-                <Label htmlFor="login-password">{t("user.password")}</Label>
+              <FormField
+                htmlFor="login-password"
+                label={t("user.password")}
+                required
+                error={errors.password?.message}
+              >
                 <Input
                   id="login-password"
                   type="password"
                   autoComplete="current-password"
+                  {...getFormFieldAria("login-password", errors.password?.message)}
                   {...passwordField}
                   ref={(el) => {
                     passwordField.ref(el);
                     passwordInputRef.current = el;
                   }}
                 />
-                {errors.password && (
-                  <p className="text-xs text-red-600">{errors.password.message}</p>
-                )}
-              </div>
+              </FormField>
 
               <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-slate-300 text-sky-700 focus:ring-sky-600"
-                  {...register("rememberMe")}
-                />
+                <Checkbox {...register("rememberMe")} />
                 <span>{t("auth.login.rememberMe")}</span>
               </label>
 
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
+              <Button type="submit" className="w-full" loading={isSubmitting}>
                 {t("button.login")}
               </Button>
             </form>

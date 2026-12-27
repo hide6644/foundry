@@ -219,7 +219,7 @@ class PhaseR4InviteImportIntegrationTest {
             header.createCell(0).setCellValue("Username");
             header.createCell(1).setCellValue("First Name");
             header.createCell(2).setCellValue("Last Name");
-            header.createCell(3).setCellValue("E-Mail");
+            header.createCell(3).setCellValue("Email");
 
             Row row = sheet.createRow(1);
             row.createCell(0).setCellValue("r4xlsinv");

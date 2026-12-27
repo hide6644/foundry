@@ -91,6 +91,10 @@ describe("UsersListPage", () => {
     );
 
     expect(await screen.findByText("normaluser")).toBeInTheDocument();
+    expect(screen.getByText("Administrator")).toBeInTheDocument();
+    expect(screen.getByText("User")).toBeInTheDocument();
+    expect(screen.queryByText("ROLE_ADMIN")).not.toBeInTheDocument();
+    expect(screen.queryByText("ROLE_USER")).not.toBeInTheDocument();
 
     // Row edit link points to edit page
     expect(screen.getByLabelText("Edit normaluser")).toHaveAttribute(
@@ -123,8 +127,8 @@ describe("UsersListPage", () => {
     expect(screen.getByLabelText("Select normaluser")).toBeChecked();
     expect(screen.getByRole("button", { name: "Delete Selected (2)" })).toBeEnabled();
 
-    // Sort by E-Mail updates query param
-    fireEvent.click(screen.getByLabelText("Sort by E-Mail"));
+    // Sort by Email updates query param
+    fireEvent.click(screen.getByLabelText("Sort by Email"));
     await waitFor(() => {
       expect(getSpy).toHaveBeenCalledWith(
         "/api/admin/users",

@@ -153,8 +153,8 @@ export function UsersListPage() {
         cell: ({ getValue }) => (
           <div className="flex flex-wrap gap-1">
             {getValue<string[]>().map((role) => (
-              <Badge key={role} variant="default">
-                {role}
+              <Badge key={role} variant={role === "ROLE_ADMIN" ? "info" : "default"}>
+                {t(`roles.names.${role}`, { defaultValue: role })}
               </Badge>
             ))}
           </div>
@@ -243,14 +243,45 @@ export function UsersListPage() {
   const noRows = items.length === 0;
 
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout showAdminSidebar title={t("screens.adminUsers.title")}>
       <div className="space-y-4">
         <Card>
-          <CardHeader>
-            <CardTitle>{t("screens.adminUsers.title")}</CardTitle>
-            <CardDescription>{t("screens.adminUsers.description")}</CardDescription>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <CardTitle>{t("screens.adminUsers.title")}</CardTitle>
+              <CardDescription>{t("screens.adminUsers.description")}</CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/admin/master/users/new">
+                <Button type="button" size="sm">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("button.add")}</span>
+                </Button>
+              </Link>
+              <Link to="/admin/master/users/import">
+                <Button type="button" variant="outline" size="sm">
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  <span>{t("button.upload")}</span>
+                </Button>
+              </Link>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={noRows}
+                onClick={() => setExportOpen(true)}
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>{t("button.download")}</span>
+              </Button>
+              <Link to="/admin/master">
+                <Button type="button" variant="ghost" size="sm">
+                  {t("button.back")}
+                </Button>
+              </Link>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-4">
             <form
               onSubmit={handleSearch}
               className="flex flex-wrap items-end gap-3 rounded-md border border-slate-200 bg-slate-50 p-4"
@@ -281,6 +312,36 @@ export function UsersListPage() {
                 </Button>
               </div>
             </form>
+
+            {selectedIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                <span className="font-medium">
+                  {t("screens.adminUsers.selectedCount", { count: selectedIds.length })}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setRowSelection({})}
+                  >
+                    {t("button.clear")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    loading={deleting}
+                    onClick={() => setDeleteTarget({ ids: selectedIds })}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {t("screens.adminUsers.deleteSelected", { count: selectedIds.length })}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <DataTable<UserSummary>
               data={items}
@@ -313,55 +374,6 @@ export function UsersListPage() {
                 },
               }}
             />
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to="/admin/master/users/new">
-                  <Button type="button" size="sm">
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>{t("button.add")}</span>
-                  </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  disabled={selectedIds.length === 0 || deleting}
-                  onClick={() => setDeleteTarget({ ids: selectedIds })}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  <span>
-                    {selectedIds.length > 0
-                      ? t("screens.adminUsers.deleteSelected", { count: selectedIds.length })
-                      : t("button.delete")}
-                  </span>
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Link to="/admin/master/users/import">
-                  <Button type="button" variant="outline" size="sm">
-                    <Upload className="h-4 w-4" aria-hidden="true" />
-                    <span>{t("button.upload")}</span>
-                  </Button>
-                </Link>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={noRows}
-                  onClick={() => setExportOpen(true)}
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("button.download")}</span>
-                </Button>
-                <Link to="/admin/master">
-                  <Button type="button" variant="ghost" size="sm">
-                    {t("button.back")}
-                  </Button>
-                </Link>
-              </div>
-            </div>
           </CardContent>
         </Card>
       </div>

@@ -66,7 +66,7 @@ describe("RouteGuards and layout", () => {
   it("redirects authenticated user from /login to /", async () => {
     renderWithUser("/login", regularUser);
     expect(await screen.findByText("Welcome, Normal.")).toBeInTheDocument();
-    expect(screen.getByText("Logged in as: normaluser")).toBeInTheDocument();
+    expect(screen.getByText("Signed in as: normaluser")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Administration" })).not.toBeInTheDocument();
   });
 
@@ -81,6 +81,6 @@ describe("RouteGuards and layout", () => {
     expect(headings.length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("complementary", { name: "Administration" })).toBeInTheDocument();
     expect(screen.getByText("System Overview")).toBeInTheDocument();
-    expect(screen.getByText("Logged in as: administrator")).toBeInTheDocument();
+    expect(screen.getByText("Signed in as: administrator")).toBeInTheDocument();
   });
 });

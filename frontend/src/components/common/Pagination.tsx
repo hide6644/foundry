@@ -40,7 +40,7 @@ export function Pagination({
     <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
       <p className="text-sm text-slate-600">{summary}</p>
       {totalPages > 0 && (
-        <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
+        <nav aria-label={t("paging.label")} className="flex flex-wrap items-center gap-1">
           <Button variant="outline" size="sm" disabled={!hasPrev} onClick={() => onPageChange(1)}>
             {t("button.first")}
           </Button>

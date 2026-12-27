@@ -83,9 +83,9 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.getByLabel("ユーザ名").fill(signupUser);
   await page.getByLabel("パスワード", { exact: true }).fill("StrongPass123!");
   await page.getByLabel("パスワード(確認用)").fill("StrongPass123!");
-  await page.getByLabel("名前").fill("E2E");
-  await page.getByLabel("名字").fill("Taro");
-  await page.getByLabel("ｅメール").fill(signupEmail);
+  await page.getByLabel("名", { exact: true }).fill("E2E");
+  await page.getByLabel("姓", { exact: true }).fill("Taro");
+  await page.getByLabel("メールアドレス").fill(signupEmail);
   await page.getByRole("button", { name: "登録" }).click();
 
   await expect(page).toHaveURL(/\/login$/);
@@ -101,8 +101,8 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
 
   // 3. Self profile edit + password change + relogin
   await page.goto("/profile");
-  await expect(page.getByRole("heading", { name: "ユーザ表示画面" })).toBeVisible();
-  await page.getByLabel("名前").fill("UpdatedE2E");
+  await expect(page.getByRole("heading", { name: "プロフィール編集" })).toBeVisible();
+  await page.getByLabel("名", { exact: true }).fill("UpdatedE2E");
   await page.getByRole("button", { name: "更新" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("ようこそ、UpdatedE2E さん。")).toBeVisible();
@@ -126,7 +126,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
 
   await page.goto(resetUrl);
   await expect(page).toHaveURL(/\/password-reset/);
-  await expect(page.getByRole("heading", { name: "パスワードの初期化" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "パスワード再設定" })).toBeVisible();
   await page.getByLabel("新しいパスワード").fill("ResetStrongPass9!");
   await page.getByLabel("パスワード(確認用)").fill("ResetStrongPass9!");
   await page.getByRole("button", { name: "更新" }).click();
@@ -167,9 +167,9 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.getByLabel("ユーザ名").fill(adminCreatedUser);
   await page.getByLabel("パスワード", { exact: true }).fill("AdminStrongPass1!");
   await page.getByLabel("パスワード(確認用)").fill("AdminStrongPass1!");
-  await page.getByLabel("名前").fill("AdminCreated");
-  await page.getByLabel("名字").fill("User");
-  await page.getByLabel("ｅメール").fill(`${adminCreatedUser}@example.com`);
+  await page.getByLabel("名", { exact: true }).fill("AdminCreated");
+  await page.getByLabel("姓", { exact: true }).fill("User");
+  await page.getByLabel("メールアドレス").fill(`${adminCreatedUser}@example.com`);
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/admin\/master\/users$/);
 
@@ -179,7 +179,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await expect(page.getByText("取込ファイルレイアウト（4列・パスワード不要）")).toBeVisible();
   await page.getByLabel("CSV").check();
   const csvContent = [
-    `"ユーザ名","名前","名字","ｅメール"`,
+    `"ユーザ名","名","姓","メールアドレス"`,
     `"${csvOkUser}","CsvFirst","CsvLast","${csvOkEmail}"`,
     `"ab","Bad","Row","not-an-email"`,
   ].join("\n");
@@ -200,7 +200,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.goto(`/admin/master/users?username=${csvOkUser}`);
   await page.getByLabel("表示件数").selectOption("20");
   await expect(page).toHaveURL(/size=20/);
-  await page.getByLabel("ｅメール で並び替え").click();
+  await page.getByLabel("メールアドレス で並び替え").click();
   await expect(page).toHaveURL(/sort=email%2Casc|sort=email,asc/);
 
   await page.getByRole("button", { name: "出力" }).click();
@@ -211,7 +211,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   const downloadedPath = await download.path();
   expect(downloadedPath).not.toBeNull();
   const exportedCsv = readFileSync(downloadedPath!, "utf-8");
-  expect(exportedCsv.split(/\r?\n/)[0]).toContain(`"ユーザ名","名前","名字","ｅメール"`);
+  expect(exportedCsv.split(/\r?\n/)[0]).toContain(`"ユーザ名","名","姓","メールアドレス"`);
   expect(exportedCsv).not.toContain("{bcrypt}");
   expect(exportedCsv).not.toContain("パスワード");
   expect(exportedCsv).toContain(csvOkUser);

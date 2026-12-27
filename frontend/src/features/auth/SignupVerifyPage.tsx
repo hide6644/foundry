@@ -54,7 +54,7 @@ export function SignupVerifyPage() {
   }, [navigate, pushMessage, searchParams, setUser, t]);
 
   return (
-    <AppLayout>
+    <AppLayout title={t("auth.verify.title")}>
       <div className="mx-auto max-w-md py-12">
         <Card>
           <CardHeader>

@@ -12,8 +12,8 @@ public record ExportedUserRow(
         String lastName,
         String email
 ) {
-    private static final String[] ENGLISH_HEADERS = {"Username", "First Name", "Last Name", "E-Mail"};
-    private static final String[] JAPANESE_HEADERS = {"ユーザ名", "名前", "名字", "ｅメール"};
+    private static final String[] ENGLISH_HEADERS = {"Username", "First Name", "Last Name", "Email"};
+    private static final String[] JAPANESE_HEADERS = {"ユーザ名", "名", "姓", "メールアドレス"};
 
     public static ExportedUserRow from(User user) {
         return new ExportedUserRow(

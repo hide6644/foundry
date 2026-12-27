@@ -61,7 +61,8 @@ export function UserFormPage() {
   const isEditMode = Boolean(id);
   const numericId = id ? Number(id) : NaN;
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isJapanese = i18n.language === "ja";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser, setUser } = useAuth();
@@ -299,7 +300,7 @@ export function UserFormPage() {
 
   if (isEditMode && isUserLoading) {
     return (
-      <AppLayout showAdminSidebar>
+      <AppLayout showAdminSidebar title={t("screens.adminUserEdit.title")}>
         <Card>
           <CardContent>
             <p className="text-sm text-slate-500">{t("app.loading")}</p>
@@ -309,8 +310,40 @@ export function UserFormPage() {
     );
   }
 
+  const firstNameField = (
+    <FormField
+      htmlFor="admin-user-first-name"
+      label={t("user.firstName")}
+      required
+      error={errors.firstName?.message}
+    >
+      <Input
+        id="admin-user-first-name"
+        {...getFormFieldAria("admin-user-first-name", errors.firstName?.message)}
+        {...register("firstName")}
+      />
+    </FormField>
+  );
+
+  const lastNameField = (
+    <FormField
+      htmlFor="admin-user-last-name"
+      label={t("user.lastName")}
+      error={errors.lastName?.message}
+    >
+      <Input
+        id="admin-user-last-name"
+        {...getFormFieldAria("admin-user-last-name", errors.lastName?.message)}
+        {...register("lastName")}
+      />
+    </FormField>
+  );
+
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout
+      showAdminSidebar
+      title={isEditMode ? t("screens.adminUserEdit.title") : t("screens.adminUserNew.title")}
+    >
       <Card>
         <CardHeader>
           <CardTitle>
@@ -337,6 +370,7 @@ export function UserFormPage() {
             <FormField
               htmlFor="admin-user-username"
               label={t("user.username")}
+              required={!isEditMode}
               error={errors.username?.message}
             >
               <Input
@@ -361,6 +395,7 @@ export function UserFormPage() {
                 <FormField
                   htmlFor="admin-user-password"
                   label={t("user.password")}
+                  required
                   error={errors.password?.message}
                 >
                   <Input
@@ -374,6 +409,7 @@ export function UserFormPage() {
                 <FormField
                   htmlFor="admin-user-confirm-password"
                   label={t("user.confirmPassword")}
+                  required
                   error={errors.confirmPassword?.message}
                 >
                   <Input
@@ -391,33 +427,23 @@ export function UserFormPage() {
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                htmlFor="admin-user-first-name"
-                label={t("user.firstName")}
-                error={errors.firstName?.message}
-              >
-                <Input
-                  id="admin-user-first-name"
-                  {...getFormFieldAria("admin-user-first-name", errors.firstName?.message)}
-                  {...register("firstName")}
-                />
-              </FormField>
-              <FormField
-                htmlFor="admin-user-last-name"
-                label={t("user.lastName")}
-                error={errors.lastName?.message}
-              >
-                <Input
-                  id="admin-user-last-name"
-                  {...getFormFieldAria("admin-user-last-name", errors.lastName?.message)}
-                  {...register("lastName")}
-                />
-              </FormField>
+              {isJapanese ? (
+                <>
+                  {lastNameField}
+                  {firstNameField}
+                </>
+              ) : (
+                <>
+                  {firstNameField}
+                  {lastNameField}
+                </>
+              )}
             </div>
 
             <FormField
               htmlFor="admin-user-email"
               label={t("user.email")}
+              required
               error={errors.email?.message}
             >
               <Input
@@ -494,7 +520,10 @@ export function UserFormPage() {
                       onChange={() => toggleRole(role.value)}
                     />
                     <span>
-                      {role.value} <span className="text-xs text-slate-500">({role.label})</span>
+                      {t(`roles.names.${role.value}`, { defaultValue: role.value })}{" "}
+                      <span className="text-xs text-slate-500">
+                        ({t(`roles.descriptions.${role.value}`, { defaultValue: role.label })})
+                      </span>
                     </span>
                   </label>
                 ))}
@@ -507,8 +536,8 @@ export function UserFormPage() {
             </fieldset>
 
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <Button type="submit" disabled={isSubmitting}>
-                {isEditMode ? t("button.edit") : t("button.add")}
+              <Button type="submit" loading={isSubmitting}>
+                {isEditMode ? t("button.update") : t("button.create")}
               </Button>
               <Link to="/admin/master/users">
                 <Button type="button" variant="outline">

@@ -31,12 +31,13 @@ interface ProfileFormValues {
 const PROFILE_FIELDS = ["firstName", "lastName", "email"] as const;
 
 export function ProfileEditPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, setUser, refreshUser } = useAuth();
   const { pushMessage } = useFlashMessages();
   const [formError, setFormError] = useState<string | null>(null);
   const [hasConflict, setHasConflict] = useState(false);
+  const isJapanese = i18n.language === "ja";
 
   const schema = useMemo(
     () =>
@@ -123,8 +124,37 @@ export function ProfileEditPage() {
     }
   };
 
+  const firstNameField = (
+    <FormField
+      htmlFor="profile-first-name"
+      label={t("user.firstName")}
+      required
+      error={errors.firstName?.message}
+    >
+      <Input
+        id="profile-first-name"
+        {...getFormFieldAria("profile-first-name", errors.firstName?.message)}
+        {...register("firstName")}
+      />
+    </FormField>
+  );
+
+  const lastNameField = (
+    <FormField
+      htmlFor="profile-last-name"
+      label={t("user.lastName")}
+      error={errors.lastName?.message}
+    >
+      <Input
+        id="profile-last-name"
+        {...getFormFieldAria("profile-last-name", errors.lastName?.message)}
+        {...register("lastName")}
+      />
+    </FormField>
+  );
+
   return (
-    <AppLayout>
+    <AppLayout title={t("screens.profile.title")}>
       <div className="mx-auto max-w-2xl">
         <Card>
           <CardHeader>
@@ -156,33 +186,23 @@ export function ProfileEditPage() {
               </FormField>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField
-                  htmlFor="profile-first-name"
-                  label={t("user.firstName")}
-                  error={errors.firstName?.message}
-                >
-                  <Input
-                    id="profile-first-name"
-                    {...getFormFieldAria("profile-first-name", errors.firstName?.message)}
-                    {...register("firstName")}
-                  />
-                </FormField>
-                <FormField
-                  htmlFor="profile-last-name"
-                  label={t("user.lastName")}
-                  error={errors.lastName?.message}
-                >
-                  <Input
-                    id="profile-last-name"
-                    {...getFormFieldAria("profile-last-name", errors.lastName?.message)}
-                    {...register("lastName")}
-                  />
-                </FormField>
+                {isJapanese ? (
+                  <>
+                    {lastNameField}
+                    {firstNameField}
+                  </>
+                ) : (
+                  <>
+                    {firstNameField}
+                    {lastNameField}
+                  </>
+                )}
               </div>
 
               <FormField
                 htmlFor="profile-email"
                 label={t("user.email")}
+                required
                 error={errors.email?.message}
               >
                 <Input
@@ -194,8 +214,8 @@ export function ProfileEditPage() {
               </FormField>
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <Button type="submit" disabled={isSubmitting}>
-                  {t("button.edit")}
+                <Button type="submit" loading={isSubmitting}>
+                  {t("button.update")}
                 </Button>
                 <Button
                   type="button"

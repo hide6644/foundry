@@ -33,7 +33,7 @@ describe("UserImportPage", () => {
   it("enforces 2MB limit and renders partial-success error table", async () => {
     const mockResult: UserImportResult = {
       successCount: 1,
-      errors: [{ rowNo: 3, fieldName: "E-Mail", message: "must be a well-formed email address" }],
+      errors: [{ rowNo: 3, fieldName: "Email", message: "must be a well-formed email address" }],
     };
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify(mockResult), {
@@ -74,7 +74,7 @@ describe("UserImportPage", () => {
     expect(await screen.findByText("1 user(s) imported.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Import Errors" })).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("E-Mail")).toBeInTheDocument();
+    expect(screen.getByText("Email")).toBeInTheDocument();
     expect(screen.getByText("must be a well-formed email address")).toBeInTheDocument();
   });
 });

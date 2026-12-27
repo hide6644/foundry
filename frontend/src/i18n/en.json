@@ -2,7 +2,7 @@
   "app": {
     "name": "Foundry",
     "copyright": "© {{year}} Foundry",
-    "loggedInAs": "Logged in as: {{username}}",
+    "loggedInAs": "Signed in as: {{username}}",
     "loading": "Loading..."
   },
   "lang": {
@@ -11,19 +11,24 @@
     "label": "Language"
   },
   "nav": {
-    "login": "Login",
-    "top": "Top",
-    "profile": "User Profile",
-    "logout": "Logout",
+    "mainNavigation": "Main navigation",
+    "toggleMenu": "Toggle navigation menu",
+    "login": "Sign in",
+    "top": "Home",
+    "profile": "Profile",
+    "logout": "Sign out",
     "admin": "Administration",
-    "adminTop": "Admin Top",
-    "master": "Master Maintenance",
+    "adminTop": "Admin Dashboard",
+    "master": "Master Data",
     "users": "Users",
     "activeUsers": "Active Users"
   },
   "button": {
     "add": "Add",
+    "create": "Create",
+    "signUp": "Sign up",
     "edit": "Edit",
+    "update": "Update",
     "delete": "Delete",
     "save": "Save",
     "cancel": "Cancel",
@@ -34,7 +39,7 @@
     "confirm": "Confirm",
     "upload": "Upload",
     "download": "Download",
-    "login": "Login",
+    "login": "Sign in",
     "browse": "Browse",
     "close": "Close",
     "refresh": "Refresh",
@@ -42,10 +47,11 @@
     "previous": "Previous",
     "next": "Next",
     "last": "Last",
-    "goHome": "Back to Top",
-    "goLogin": "Go to Login"
+    "goHome": "Back to Home",
+    "goLogin": "Go to Sign in"
   },
   "paging": {
+    "label": "Pagination",
     "noItemsFound": "No items found.",
     "allItemsFound": "{{total}} found, displaying all.",
     "someItemsFound": "{{total}} found, displaying {{from}} to {{to}}.",
@@ -69,20 +75,31 @@
     "confirmPassword": "Confirm Password",
     "firstName": "First Name",
     "lastName": "Last Name",
-    "email": "E-Mail",
+    "email": "Email",
     "enabled": "Enabled",
     "accountLocked": "Locked",
-    "accountExpiredDate": "Account Expire Date",
-    "credentialsExpiredDate": "Password Expire Date",
-    "roles": "Current Roles",
+    "accountExpiredDate": "Account Expiration Date",
+    "credentialsExpiredDate": "Password Expiration Date",
+    "roles": "Roles",
     "status": "Status",
     "active": "Active",
     "disabled": "Disabled",
     "locked": "Locked"
   },
+  "roles": {
+    "shortAdmin": "Admin",
+    "names": {
+      "ROLE_ADMIN": "Administrator",
+      "ROLE_USER": "User"
+    },
+    "descriptions": {
+      "ROLE_ADMIN": "Can manage users and system settings",
+      "ROLE_USER": "Standard user permissions"
+    }
+  },
   "auth": {
     "login": {
-      "title": "Login",
+      "title": "Sign In",
       "heading": "Sign in to Foundry",
       "rememberMe": "Remember Me",
       "forgotPassword": "Forgot your password?",
@@ -98,12 +115,12 @@
       "title": "Email Verification",
       "heading": "Completing Registration",
       "success": "You have successfully registered.",
-      "invalidToken": "Sign Up token is not valid or has expired."
+      "invalidToken": "Verification token is invalid or has expired."
     },
     "passwordReset": {
       "title": "Reset Password",
       "heading": "Reset Your Password",
-      "description": "You have requested a password reset. Please enter your new password.",
+      "description": "Enter your new password below.",
       "invalidToken": "Password reset token is not valid or has expired."
     },
     "passwordChange": {
@@ -117,12 +134,12 @@
   },
   "screens": {
     "top": {
-      "title": "Top",
+      "title": "Home",
       "welcome": "Welcome, {{name}}.",
       "description": "Use the navigation bar above to manage your profile or open administration menus."
     },
     "profile": {
-      "title": "User Profile",
+      "title": "Edit Profile",
       "description": "Update your personal information.",
       "updated": "Your profile has been updated.",
       "changePasswordLink": "Change Password",
@@ -139,7 +156,7 @@
       "activeUsers": "Active Sessions"
     },
     "adminMaster": {
-      "title": "Master Maintenance",
+      "title": "Master Data",
       "description": "Manage and bulk-import user accounts."
     },
     "adminUsers": {
@@ -147,8 +164,7 @@
       "description": "Search, create, edit, delete, import, and export user accounts.",
       "selectAll": "Select all users",
       "selectRow": "Select {{username}}",
-      "chooseOne": "Please select a user.",
-      "chooseOnlyOne": "Please select only one user to edit.",
+      "selectedCount": "{{count}} selected",
       "confirmDelete": "Delete {{count}} selected user(s)?",
       "confirmDeleteTitle": "Confirm Deletion",
       "confirmDeleteSingle": "Delete user {{username}}?",
@@ -160,7 +176,7 @@
       "deleted": "Deleted {{count}} user(s).",
       "selfDeleted": "Your account has been deleted and you have been signed out.",
       "exportTitle": "Export Users",
-      "exportDescription": "Choose a file format to download all users (passwords are excluded).",
+      "exportDescription": "Choose a file format to download matching users (passwords are excluded).",
       "formatXml": "XML",
       "formatXlsx": "Excel (XLSX)",
       "formatCsv": "CSV"
@@ -181,11 +197,11 @@
       "title": "Import Users",
       "description": "Upload CSV, Excel, or XML files (4 columns, no password, max 2MB). Imported users receive an invitation email to set their password.",
       "formatGuideTitle": "Import File Layout (4 Columns, No Password)",
-      "formatGuideDescription": "Files use the same 4 columns as exports (Username, First Name, Last Name, E-Mail). Each imported user receives an invitation email to set their initial password and activate their account.",
+      "formatGuideDescription": "Files use the same 4 columns as exports (Username, First Name, Last Name, Email). Each imported user receives an invitation email to set their initial password and activate their account.",
       "columnsLabel": "Columns",
       "sampleDownloadCsv": "Download CSV Sample",
       "sampleDownloadXml": "Download XML Sample",
-      "excelTip": "For Excel (.xlsx), place the 4 header columns in row 1 (Username, First Name, Last Name, E-Mail) and user rows starting from row 2.",
+      "excelTip": "For Excel (.xlsx), place the 4 header columns in row 1 (Username, First Name, Last Name, Email) and user rows starting from row 2.",
       "fileType": "File Format",
       "file": "File",
       "noFileSelected": "No file selected",

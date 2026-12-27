@@ -74,42 +74,6 @@ export function DataTable<T>({
 
   return (
     <div className="space-y-4">
-      {pagination && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex-1">
-            <Pagination
-              page={pagination.page}
-              size={pagination.size}
-              totalElements={pagination.totalElements}
-              totalPages={pagination.totalPages}
-              onPageChange={pagination.onPageChange}
-            />
-          </div>
-          {pagination.onSizeChange && pagination.allowedPageSizes && (
-            <div className="flex items-center gap-2">
-              <Label
-                htmlFor={pageSizeSelectId}
-                className="whitespace-nowrap text-xs text-slate-600"
-              >
-                {t("paging.pageSize")}
-              </Label>
-              <Select
-                id={pageSizeSelectId}
-                value={pagination.size}
-                onChange={(e) => pagination.onSizeChange?.(Number(e.target.value))}
-                className="h-8 w-auto py-1 text-slate-700"
-              >
-                {pagination.allowedPageSizes.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          )}
-        </div>
-      )}
-
       <div className="overflow-x-auto rounded-md border border-slate-200">
         <table className="min-w-full divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50">
@@ -190,6 +154,42 @@ export function DataTable<T>({
           </tbody>
         </table>
       </div>
+
+      {pagination && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex-1">
+            <Pagination
+              page={pagination.page}
+              size={pagination.size}
+              totalElements={pagination.totalElements}
+              totalPages={pagination.totalPages}
+              onPageChange={pagination.onPageChange}
+            />
+          </div>
+          {pagination.onSizeChange && pagination.allowedPageSizes && (
+            <div className="flex items-center gap-2">
+              <Label
+                htmlFor={pageSizeSelectId}
+                className="whitespace-nowrap text-xs text-slate-600"
+              >
+                {t("paging.pageSize")}
+              </Label>
+              <Select
+                id={pageSizeSelectId}
+                value={pagination.size}
+                onChange={(e) => pagination.onSizeChange?.(Number(e.target.value))}
+                className="h-8 w-auto py-1 text-slate-700"
+              >
+                {pagination.allowedPageSizes.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

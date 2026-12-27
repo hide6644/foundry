@@ -16,7 +16,7 @@ export function TopPage() {
   const { user, isAdmin } = useAuth();
 
   return (
-    <AppLayout>
+    <AppLayout title={t("screens.top.title")}>
       <div className="space-y-6">
         <Card>
           <CardHeader>

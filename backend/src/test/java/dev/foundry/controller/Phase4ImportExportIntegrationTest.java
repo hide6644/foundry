@@ -173,7 +173,7 @@ class Phase4ImportExportIntegrationTest {
 
         // 1. CSV import: row 2 valid, row 3 invalid (short username + bad email), row 4 duplicate username in batch
         String csv = """
-                "ユーザ名","名前","名字","ｅメール"
+                "ユーザ名","名","姓","メールアドレス"
                 "p4csvok1","Taro","Yamada","p4csvok1@example.com"
                 "ab","Bad","Row","not-an-email"
                 "p4csvok1","Dup","Row","p4csvdup@example.com"
@@ -188,7 +188,7 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.successCount").value(1))
                 .andExpect(jsonPath("$.errors[0].rowNo").value(3))
-                .andExpect(jsonPath("$.errors[0].fieldName").value("ｅメール"))
+                .andExpect(jsonPath("$.errors[0].fieldName").value("メールアドレス"))
                 .andExpect(jsonPath("$.errors[1].rowNo").value(3))
                 .andExpect(jsonPath("$.errors[1].fieldName").value("ユーザ名"))
                 .andExpect(jsonPath("$.errors[2].rowNo").value(4))
@@ -213,7 +213,7 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(jsonPath("$.successCount").value(1))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].rowNo").value(3))
-                .andExpect(jsonPath("$.errors[0].fieldName").value("E-Mail"));
+                .andExpect(jsonPath("$.errors[0].fieldName").value("Email"));
 
         assertThat(userRepository.findByUsername("p4xlsok1")).isPresent();
 
@@ -245,7 +245,7 @@ class Phase4ImportExportIntegrationTest {
                 .andExpect(jsonPath("$.successCount").value(1))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].rowNo").value(3))
-                .andExpect(jsonPath("$.errors[0].fieldName").value("E-Mail"));
+                .andExpect(jsonPath("$.errors[0].fieldName").value("Email"));
 
         assertThat(userRepository.findByUsername("p4xmlok1")).isPresent();
         assertThat(greenMail.waitForIncomingEmail(5000, 3)).isTrue();
@@ -285,7 +285,7 @@ class Phase4ImportExportIntegrationTest {
 
         try (CSVReader reader = new CSVReader(new StringReader(csvText))) {
             List<String[]> allRows = reader.readAll();
-            assertThat(allRows.getFirst()).containsExactly("ユーザ名", "名前", "名字", "ｅメール");
+            assertThat(allRows.getFirst()).containsExactly("ユーザ名", "名", "姓", "メールアドレス");
             assertThat(allRows).anySatisfy(row ->
                     assertThat(row).containsExactly("p4expusr", "FirstLabel", "LastLabel", "p4expusr@example.com")
             );
@@ -312,9 +312,9 @@ class Phase4ImportExportIntegrationTest {
             Sheet sheet = workbook.getSheetAt(0);
             Row headerRow = sheet.getRow(0);
             assertThat(headerRow.getCell(0).getStringCellValue()).isEqualTo("ユーザ名");
-            assertThat(headerRow.getCell(1).getStringCellValue()).isEqualTo("名前");
-            assertThat(headerRow.getCell(2).getStringCellValue()).isEqualTo("名字");
-            assertThat(headerRow.getCell(3).getStringCellValue()).isEqualTo("ｅメール");
+            assertThat(headerRow.getCell(1).getStringCellValue()).isEqualTo("名");
+            assertThat(headerRow.getCell(2).getStringCellValue()).isEqualTo("姓");
+            assertThat(headerRow.getCell(3).getStringCellValue()).isEqualTo("メールアドレス");
             assertThat(headerRow.getLastCellNum()).isEqualTo((short) 4);
 
             boolean found = false;
@@ -396,7 +396,7 @@ class Phase4ImportExportIntegrationTest {
             header.createCell(0).setCellValue("Username");
             header.createCell(1).setCellValue("First Name");
             header.createCell(2).setCellValue("Last Name");
-            header.createCell(3).setCellValue("E-Mail");
+            header.createCell(3).setCellValue("Email");
 
             Row validRow = sheet.createRow(1);
             validRow.createCell(0).setCellValue("p4xlsok1");

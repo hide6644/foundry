@@ -42,7 +42,7 @@ export function ConfirmDialog({
             type="button"
             variant={confirmVariant}
             size="sm"
-            disabled={busy}
+            loading={busy}
             onClick={onConfirm}
           >
             {confirmLabel}

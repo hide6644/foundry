@@ -24,16 +24,30 @@ export function getFormFieldAria(htmlFor: string, error?: string, hint?: string)
 export interface FormFieldProps {
   htmlFor: string;
   label: string;
+  required?: boolean;
   error?: string;
   hint?: string;
   className?: string;
   children: ReactNode;
 }
 
-export function FormField({ htmlFor, label, error, hint, className, children }: FormFieldProps) {
+export function FormField({
+  htmlFor,
+  label,
+  required = false,
+  error,
+  hint,
+  className,
+  children,
+}: FormFieldProps) {
   return (
     <div className={cn("space-y-1", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      <Label
+        htmlFor={htmlFor}
+        className={cn(required && "after:ml-0.5 after:text-red-600 after:content-['*']")}
+      >
+        {label}
+      </Label>
       {children}
       {hint && (
         <p id={`${htmlFor}-hint`} className="text-xs text-slate-500">

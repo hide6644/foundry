@@ -6,7 +6,9 @@ import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { apiClient } from "../../api/client";
 import { extractApiError } from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
+import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Button } from "../../components/ui/Button";
 import {
@@ -17,7 +19,6 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { Label } from "../../components/ui/Label";
 import { applyApiFieldErrors, PASSWORD_MIN_LENGTH } from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -102,7 +103,7 @@ export function PasswordChangePage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout title={t("auth.passwordChange.title")}>
       <div className="mx-auto max-w-md">
         <Card>
           <CardHeader>
@@ -111,66 +112,60 @@ export function PasswordChangePage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                >
-                  {formError}
-                </div>
-              )}
+              <ConflictAlert message={formError} />
 
-              <div className="space-y-1">
-                <Label htmlFor="change-username">{t("user.username")}</Label>
+              <FormField htmlFor="change-username" label={t("user.username")}>
                 <Input id="change-username" value={user?.username ?? ""} readOnly disabled />
-              </div>
+              </FormField>
 
-              <div className="space-y-1">
-                <Label htmlFor="change-current-password">
-                  {t("auth.passwordChange.currentPassword")}
-                </Label>
+              <FormField
+                htmlFor="change-current-password"
+                label={t("auth.passwordChange.currentPassword")}
+                required
+                error={errors.currentPassword?.message}
+              >
                 <Input
                   id="change-current-password"
                   type="password"
                   autoComplete="current-password"
+                  {...getFormFieldAria("change-current-password", errors.currentPassword?.message)}
                   {...register("currentPassword")}
                 />
-                {errors.currentPassword && (
-                  <p className="text-xs text-red-600">{errors.currentPassword.message}</p>
-                )}
-              </div>
+              </FormField>
 
-              <div className="space-y-1">
-                <Label htmlFor="change-new-password">{t("auth.passwordChange.newPassword")}</Label>
+              <FormField
+                htmlFor="change-new-password"
+                label={t("auth.passwordChange.newPassword")}
+                required
+                error={errors.newPassword?.message}
+              >
                 <Input
                   id="change-new-password"
                   type="password"
                   autoComplete="new-password"
+                  {...getFormFieldAria("change-new-password", errors.newPassword?.message)}
                   {...register("newPassword")}
                 />
-                {errors.newPassword && (
-                  <p className="text-xs text-red-600">{errors.newPassword.message}</p>
-                )}
-              </div>
+              </FormField>
 
-              <div className="space-y-1">
-                <Label htmlFor="change-confirm-password">
-                  {t("auth.passwordChange.confirmPassword")}
-                </Label>
+              <FormField
+                htmlFor="change-confirm-password"
+                label={t("auth.passwordChange.confirmPassword")}
+                required
+                error={errors.confirmPassword?.message}
+              >
                 <Input
                   id="change-confirm-password"
                   type="password"
                   autoComplete="new-password"
+                  {...getFormFieldAria("change-confirm-password", errors.confirmPassword?.message)}
                   {...register("confirmPassword")}
                 />
-                {errors.confirmPassword && (
-                  <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>
-                )}
-              </div>
+              </FormField>
 
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <Button type="submit" disabled={isSubmitting}>
-                  {t("button.edit")}
+                <Button type="submit" loading={isSubmitting}>
+                  {t("button.update")}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => reset()}>
                   {t("button.reset")}

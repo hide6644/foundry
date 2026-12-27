@@ -14,7 +14,7 @@ export function AdminMasterTopPage() {
   const { t } = useTranslation();
 
   return (
-    <AppLayout showAdminSidebar>
+    <AppLayout showAdminSidebar title={t("screens.adminMaster.title")}>
       <Card>
         <CardHeader>
           <CardTitle>{t("screens.adminMaster.title")}</CardTitle>
