@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
@@ -19,7 +19,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <springdoc.version>3.0.3</springdoc.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <greenmail.version>2.1.18</greenmail.version>
         <opencsv.version>5.12.0</opencsv.version>
         <poi.version>5.5.1</poi.version>
@@ -123,9 +123,15 @@
         </dependency>
         <dependency>
             <groupId>com.icegreen</groupId>
-            <artifactId>greenmail-junit5</artifactId>
+            <artifactId>greenmail</artifactId>
             <version>${greenmail.version}</version>
             <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>junit</groupId>
+                    <artifactId>junit</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -144,7 +150,7 @@
         </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
-            <artifactId>archunit-junit5</artifactId>
+            <artifactId>archunit-junit6</artifactId>
             <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>

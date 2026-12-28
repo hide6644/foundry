@@ -145,26 +145,26 @@ export function UserFormPage() {
       const confirmPassword = vals.confirmPassword ?? "";
       if (password.length < PASSWORD_MIN_LENGTH) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: t("validation.minLength", { min: PASSWORD_MIN_LENGTH }),
           path: ["password"],
         });
       } else if (password.length > 80) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: t("validation.maxLength", { max: 80 }),
           path: ["password"],
         });
       }
       if (!confirmPassword) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: t("validation.required"),
           path: ["confirmPassword"],
         });
       } else if (password !== confirmPassword) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: t("validation.passwordMismatch"),
           path: ["confirmPassword"],
         });
