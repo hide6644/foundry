@@ -26,13 +26,13 @@ jobs:
       - name: Package executable JAR
         run: mvn -B package -DskipTests
       - name: Upload OpenAPI spec
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: openapi-spec
           path: backend/target/openapi.json
           retention-days: 1
       - name: Upload backend JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backend-jar
           path: |
@@ -156,7 +156,7 @@ jobs:
           tail -n 100 /tmp/frontend.log || true
       - name: Upload Playwright test results on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results
           path: frontend/test-results/
