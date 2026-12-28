@@ -6,12 +6,26 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          "react-vendor": ["react", "react-dom", "react-router"],
-          "query-i18n": ["@tanstack/react-query", "i18next", "react-i18next"],
-          forms: ["react-hook-form", "@hookform/resolvers", "zod"],
+        codeSplitting: {
+          groups: [
+            {
+              name: "react-vendor",
+              test: /node_modules[\\/](?:react|react-dom|scheduler|react-router)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: "query-i18n",
+              test: /node_modules[\\/](?:@tanstack[\\/]react-query|@tanstack[\\/]query-core|i18next|react-i18next)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: "forms",
+              test: /node_modules[\\/](?:react-hook-form|@hookform[\\/]resolvers|zod)[\\/]/,
+              priority: 20,
+            },
+          ],
         },
       },
     },

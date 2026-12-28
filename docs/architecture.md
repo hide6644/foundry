@@ -12,7 +12,7 @@ API の詳細なリクエスト／レスポンススキーマは OpenAPI（`/v3/
 ```mermaid
 flowchart LR
     Browser["Browser (React 19 SPA)"] --> Proxy["Reverse Proxy / Vite Dev Proxy (Same-Origin)"]
-    Proxy -->|"/ (static)"| SPA["React 19 + Vite 6 + TypeScript"]
+    Proxy -->|"/ (static)"| SPA["React 19 + Vite 8 + TypeScript"]
     Proxy -->|"/api/**"| Backend["Spring Boot 4 REST API (dev.foundry)"]
     Backend --> PG[("PostgreSQL 19")]
     Backend --> Redis[("Redis 8")]

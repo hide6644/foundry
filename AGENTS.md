@@ -7,7 +7,7 @@
 - `docs/spec/` と `docs/blog/` は `.gitignore` 対象の非公開ディレクトリのため、公開ドキュメント（`README.md`, `DEVELOPMENT.md`, `docs/architecture.md`, `docs/adr/`）からリンクしないこと。
 
 ## Architecture Rules
-- Monorepo: `backend/` (Spring Boot 4, Java 25, Maven, base package `dev.foundry`, DB `foundry`), `frontend/` (Vite 6, React 19, TypeScript strict, pnpm).
+- Monorepo: `backend/` (Spring Boot 4, Java 25, Maven, base package `dev.foundry`, DB `foundry`), `frontend/` (Vite 8, React 19, TypeScript strict, pnpm).
 - Same-origin auth: Redis-backed Spring Session (`HttpOnly; SameSite=Lax`) + SPA CSRF (`XSRF-TOKEN` / `X-XSRF-TOKEN`) + persistent Remember-Me (`persistent_logins`).
 - Auth/session mutations (login, signup-verify, profile/self-update, logout/self-delete) MUST go through `SessionAuthHelper` so `SecurityContextRepository` and `ActiveUserTracker` stay in sync.
 - Never return HTML redirects from `/api/**`; return structured JSON errors (`ErrorResponse`: `400`, `401`, `403`, `404`, `409`, `500`).
