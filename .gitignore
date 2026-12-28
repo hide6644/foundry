@@ -36,6 +36,6 @@ Thumbs.db
 frontend/blob-report/
 frontend/playwright/.cache/
 
-# Docs (specs / blog drafts)
-docs/
-AGENTS.md
+# Private docs (legacy migration specs / blog drafts)
+docs/spec/
+docs/blog/

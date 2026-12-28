@@ -45,6 +45,11 @@ foundry/
 ├── .github/workflows/ci.yml   # GitHub Actions CI
 ├── compose.yaml               # PostgreSQL / Redis / Mailpit
 ├── .env.example               # 環境変数テンプレート
+├── AGENTS.md                  # AI コーディングエージェント向けルール要約
+├── DEVELOPMENT.md             # 開発ガイドライン・設計規約
+├── docs/
+│   ├── architecture.md        # 現行アーキテクチャ・仕様概要
+│   └── adr/                   # Architecture Decision Records
 ├── backend/                   # Spring Boot REST API (dev.foundry)
 └── frontend/                  # Vite + React + TypeScript SPA
 ```
@@ -94,9 +99,14 @@ pnpm dev
 
 本番環境では `APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`（および任意で `APP_BOOTSTRAP_ADMIN_EMAIL`）を指定した場合のみ、起動時に初回管理者が作成されます。
 
-## 開発・テストコマンド
+## ドキュメント
 
-新機能追加手順や設計規約・セキュリティチェックリストについては [DEVELOPMENT.md](./DEVELOPMENT.md) を参照してください。
+- [DEVELOPMENT.md](./DEVELOPMENT.md) — 新機能追加手順・設計規約・セキュリティチェックリスト
+- [docs/architecture.md](./docs/architecture.md) — 現行システム構成・ER 図・認証/API/画面/入出力概要
+- [docs/adr/README.md](./docs/adr/README.md) — 重要な設計判断の背景（Architecture Decision Records）
+- [AGENTS.md](./AGENTS.md) — AI コーディングエージェント向けルール要約
+
+## 開発・テストコマンド
 
 ```bash
 # Backend テスト（Testcontainers PostgreSQL/Redis + GreenMail）

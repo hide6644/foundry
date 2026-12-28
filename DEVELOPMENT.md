@@ -2,6 +2,10 @@
 
 本ドキュメントは、`foundry` に新しい業務機能を追加する際の標準手順・設計規約・セキュリティ基準をまとめた公開ガイドラインです。
 
+- 現行アーキテクチャ・ER 図・認証/画面/API 概要: [docs/architecture.md](./docs/architecture.md)
+- 重要な設計判断の背景（ADR）: [docs/adr/README.md](./docs/adr/README.md)
+- AI エージェント向けルール要約: [AGENTS.md](./AGENTS.md)
+
 ---
 
 ## 1. アーキテクチャ & パッケージ拡張方針
