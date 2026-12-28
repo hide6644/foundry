@@ -18,7 +18,7 @@ public class PostgresTestContainerConfig {
     @Bean
     @ServiceConnection(name = "redis")
     GenericContainer<?> redisContainer() {
-        GenericContainer<?> container = new GenericContainer<>("redis:7-alpine");
+        GenericContainer<?> container = new GenericContainer<>("redis:8-alpine");
         container.addExposedPort(6379);
         return container;
     }

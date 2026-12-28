@@ -15,7 +15,7 @@ flowchart LR
     Proxy -->|"/ (static)"| SPA["React 19 + Vite 6 + TypeScript"]
     Proxy -->|"/api/**"| Backend["Spring Boot 4 REST API (dev.foundry)"]
     Backend --> PG[("PostgreSQL 17")]
-    Backend --> Redis[("Redis 7")]
+    Backend --> Redis[("Redis 8")]
     Backend --> SMTP["SMTP Server / Mailpit"]
 ```
 
