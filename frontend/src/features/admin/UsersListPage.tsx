@@ -1,13 +1,13 @@
 import { useMemo, useState, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { apiClient } from "../../api/client";
 import { extractApiError, type PagedUserSummary, type UserSummary } from "../../api/types";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
-import { DataTable } from "../../components/common/DataTable";
+import { DataTable, type DataTableColumnDef } from "../../components/common/DataTable";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Badge } from "../../components/ui/Badge";
@@ -99,7 +99,7 @@ export function UsersListPage() {
   const totalElements = data?.totalElements ?? 0;
   const totalPages = data?.totalPages ?? 0;
 
-  const columns = useMemo<ColumnDef<UserSummary>[]>(
+  const columns = useMemo<DataTableColumnDef<UserSummary>[]>(
     () => [
       {
         id: "select",

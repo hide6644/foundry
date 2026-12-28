@@ -34,7 +34,7 @@ Spring Boot 4 + React (Vite / TypeScript) + PostgreSQL + Redis + Mailpit で構�
 | レイヤー | 技術 |
 | --- | --- |
 | Backend | Java 25, Maven, Spring Boot 4.2.1, Spring Security 7, Spring Data JPA, Spring Session Data Redis, Flyway 12, springdoc-openapi 3, FreeMarker, OpenCSV, Apache POI, Jackson 3 XML |
-| Frontend | Node.js, pnpm, React 19, Vite 6, TypeScript (`strict`), Tailwind CSS 4, React Router, TanStack Query v5, TanStack Table v8, React Hook Form, Zod, i18next, `openapi-typescript`, `openapi-fetch` |
+| Frontend | Node.js, pnpm, React 19, Vite 6, TypeScript (`strict`), Tailwind CSS 4, React Router, TanStack Query v5, TanStack Table v9, React Hook Form, Zod, i18next, `openapi-typescript`, `openapi-fetch` |
 | Infra | PostgreSQL 17, Redis 8, Mailpit |
 | Test | JUnit 6, Testcontainers 2, GreenMail, Vitest, React Testing Library, Playwright |
 

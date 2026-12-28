@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ColumnDef, RowSelectionState } from "@tanstack/react-table";
+import type { RowSelectionState } from "@tanstack/react-table";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setAppLanguage } from "../../i18n";
 import { Checkbox } from "../ui/Checkbox";
-import { DataTable } from "./DataTable";
+import { DataTable, type DataTableColumnDef } from "./DataTable";
 
 interface SampleRow {
   id: number;
@@ -16,7 +16,7 @@ const ROWS: SampleRow[] = [
   { id: 2, name: "Bob", email: "bob@example.com" },
 ];
 
-const COLUMNS: ColumnDef<SampleRow>[] = [
+const COLUMNS: DataTableColumnDef<SampleRow>[] = [
   {
     id: "select",
     header: ({ table }) => (

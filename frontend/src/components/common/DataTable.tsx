@@ -1,10 +1,12 @@
 import { useId } from "react";
 import {
-  flexRender,
-  getCoreRowModel,
-  useReactTable,
+  rowSelectionFeature,
+  tableFeatures,
+  useTable,
+  type CellData,
   type ColumnDef,
   type OnChangeFn,
+  type RowData,
   type RowSelectionState,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
@@ -24,9 +26,21 @@ export interface DataTablePaginationProps {
   onSizeChange?: (nextSize: number) => void;
 }
 
-export interface DataTableProps<T> {
+const dataTableFeatures = tableFeatures({
+  rowSelectionFeature,
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
+export type DataTableColumnDef<T extends RowData, TValue extends CellData = CellData> = ColumnDef<
+  DataTableFeatures,
+  T,
+  TValue
+>;
+
+export interface DataTableProps<T extends RowData> {
   data: T[];
-  columns: ColumnDef<T>[];
+  columns: DataTableColumnDef<T>[];
   getRowId: (row: T) => string;
   isLoading?: boolean;
   loadingMessage?: string;
@@ -41,7 +55,7 @@ export interface DataTableProps<T> {
   pagination?: DataTablePaginationProps;
 }
 
-export function DataTable<T>({
+export function DataTable<T extends RowData>({
   data,
   columns,
   getRowId,
@@ -60,13 +74,13 @@ export function DataTable<T>({
   const { t } = useTranslation();
   const pageSizeSelectId = useId();
 
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data,
     columns,
     getRowId,
     state: rowSelection ? { rowSelection } : undefined,
     onRowSelectionChange,
-    getCoreRowModel: getCoreRowModel(),
     enableRowSelection,
   });
 
@@ -119,7 +133,7 @@ export function DataTable<T>({
                           )}
                         </button>
                       ) : (
-                        flexRender(rawHeader, header.getContext())
+                        <table.FlexRender header={header} />
                       )}
                     </th>
                   );
@@ -143,9 +157,9 @@ export function DataTable<T>({
             ) : (
               table.getRowModel().rows.map((row) => (
                 <tr key={row.id} className="hover:bg-slate-50">
-                  {row.getVisibleCells().map((cell) => (
+                  {row.getAllCells().map((cell) => (
                     <td key={cell.id} className="px-4 py-2.5 text-slate-700">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      <table.FlexRender cell={cell} />
                     </td>
                   ))}
                 </tr>
