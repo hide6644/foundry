@@ -12,7 +12,7 @@
 
 モノレポ構成を採用しています。
 
-- **`backend/`**: Java 25 / Maven / Spring Boot 4 / Spring Security 7 / PostgreSQL 17 / Redis 8（ベースパッケージ `dev.foundry`）
+- **`backend/`**: Java 25 / Maven / Spring Boot 4 / Spring Security 7 / PostgreSQL 19 / Redis 8（ベースパッケージ `dev.foundry`）
 - **`frontend/`**: Vite 6 / React 19 / TypeScript (`strict`) / Tailwind CSS 4 / pnpm
 
 ### パッケージ拡張方針

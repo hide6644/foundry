@@ -14,7 +14,7 @@ flowchart LR
     Browser["Browser (React 19 SPA)"] --> Proxy["Reverse Proxy / Vite Dev Proxy (Same-Origin)"]
     Proxy -->|"/ (static)"| SPA["React 19 + Vite 6 + TypeScript"]
     Proxy -->|"/api/**"| Backend["Spring Boot 4 REST API (dev.foundry)"]
-    Backend --> PG[("PostgreSQL 17")]
+    Backend --> PG[("PostgreSQL 19")]
     Backend --> Redis[("Redis 8")]
     Backend --> SMTP["SMTP Server / Mailpit"]
 ```
