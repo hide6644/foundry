@@ -13,7 +13,7 @@
 
     <groupId>dev.foundry</groupId>
     <artifactId>foundry-backend</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>foundry-backend</name>
     <description>Foundry REST API backend</description>
 
@@ -161,6 +161,13 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

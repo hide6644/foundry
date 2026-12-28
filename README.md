@@ -105,6 +105,7 @@ pnpm dev
 - [docs/architecture.md](./docs/architecture.md) — 現行システム構成・ER 図・認証/API/画面/入出力概要
 - [docs/adr/README.md](./docs/adr/README.md) — 重要な設計判断の背景（Architecture Decision Records）
 - [AGENTS.md](./AGENTS.md) — AI コーディングエージェント向けルール要約
+- [CHANGELOG.md](./CHANGELOG.md) — リリース履歴
 
 ## 開発・テストコマンド
 
