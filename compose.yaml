@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17
+    image: postgres:19
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-foundry}
       POSTGRES_USER: ${POSTGRES_USER:-foundry}
