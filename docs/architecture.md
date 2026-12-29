@@ -7,17 +7,25 @@ API の詳細なリクエスト／レスポンススキーマは OpenAPI（`/v3/
 
 ## 1. システム全体構成
 
-同一オリジン構成のモノレポ（`backend/` + `frontend/` + `compose.yaml`）です。ローカル開発では Vite の `server.proxy` で `/api` と `/v3/api-docs` を Backend へ転送し、本番環境ではリバースプロキシ配下に静的ビルド成果物（`/`）と Spring Boot API（`/api/**`）を配置します。
+同一オリジン構成のモノレポ（`backend/` + `frontend/` + `compose.yaml`）です。ローカル開発では Vite の `server.proxy` で `/api` と `/v3/api-docs` を Backend へ転送し、本番構成（`compose.prod.yaml`）では非 root の Nginx コンテナ（`frontend/Dockerfile` + `frontend/nginx/`）が静的ビルド成果物（`/`）を配信しつつ `/api/` を Spring Boot API コンテナ（`backend/Dockerfile`、`prod` プロファイル）へ転送します。
 
 ```mermaid
 flowchart LR
-    Browser["Browser (React 19 SPA)"] --> Proxy["Reverse Proxy / Vite Dev Proxy (Same-Origin)"]
+    Browser["Browser (React 19 SPA)"] --> Proxy["Nginx Reverse Proxy / Vite Dev Proxy (Same-Origin)"]
     Proxy -->|"/ (static)"| SPA["React 19 + Vite 8 + TypeScript"]
     Proxy -->|"/api/**"| Backend["Spring Boot 4 REST API (dev.foundry)"]
     Backend --> PG[("PostgreSQL 19")]
     Backend --> Redis[("Redis 8")]
     Backend --> SMTP["SMTP Server / Mailpit"]
 ```
+
+### 本番コンテナ・リバースプロキシ構成
+- **Backend（`backend/Dockerfile`）**: `maven:3.9-eclipse-temurin-25` でビルド後に `java -Djarmode=tools -jar target/app.jar extract` で依存ライブラリとアプリ JAR を分離抽出し、`eclipse-temurin:25-jre` 上で非 root ユーザー `foundry` として実行します。`HEALTHCHECK` は `/actuator/health/readiness` を参照します。
+- **Frontend / Proxy（`frontend/Dockerfile`, `frontend/nginx/`）**: `node:24-alpine` + `pnpm@12` でビルドした静的成果物を `nginxinc/nginx-unprivileged:stable-alpine` へ配置します。
+  - **セキュリティヘッダ**（`frontend/nginx/security-headers.conf`）: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, および `X-Forwarded-Proto: https` / HTTPS 接続時のみ有効な条件付き `Strict-Transport-Security` を付与します（`add_header` 定義のある全 `location` で明示的に `include`）。
+  - **プロキシ設定**（`frontend/nginx/default.conf.template`）: `NGINX_ENVSUBST_FILTER=^BACKEND_UPSTREAM$` で `${BACKEND_UPSTREAM}` のみ置換し、`/api/` では `X-Forwarded-*` 転送・`proxy_buffering off`（ストリーミングエクスポート対応）・`client_max_body_size 26m`・重複防止の `proxy_hide_header` を適用します。`/v3/api-docs` はプロキシ対象外です。
+  - **ヘルスチェック**: `/nginx-health` で `200 ok` を返します。
+- **Spring Boot 本番運用設定（`application.yml` / `application-prod.yml`）**: Graceful Shutdown（`30s`）、`server.forward-headers-strategy: framework`、Actuator Liveness / Readiness Probe 公開、および `prod` プロファイルでの `COOKIE_SECURE=true`・`SPRINGDOC_ENABLED=false`・ECS JSON 構造化ログ（`LOG_STRUCTURED_FORMAT=ecs`）を標準としています。
 
 ---
 
@@ -128,6 +136,7 @@ erDiagram
 | 区分 | 権限 | メソッド / パス | 概要 |
 | --- | --- | --- | --- |
 | ヘルスチェック | 公開 | `GET /api/health` | アプリ稼働確認 |
+| Probe | 公開 | `GET /actuator/health/liveness`, `GET /actuator/health/readiness` | コンテナ向け Liveness / Readiness Probe |
 | 認証 | 公開 | `GET /api/auth/csrf` | CSRF トークン Cookie 発行 |
 | 認証 | 公開 | `POST /api/auth/login` | JSON ログイン |
 | 認証 | 認証済 | `POST /api/auth/logout` | ログアウト・現在 Remember-Me 系列削除 |

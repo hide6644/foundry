@@ -43,15 +43,17 @@ Spring Boot 4 + React (Vite / TypeScript) + PostgreSQL + Redis + Mailpit で構�
 ```text
 foundry/
 ├── .github/workflows/ci.yml   # GitHub Actions CI
-├── compose.yaml               # PostgreSQL / Redis / Mailpit
-├── .env.example               # 環境変数テンプレート
+├── compose.yaml               # PostgreSQL / Redis / Mailpit（ローカル開発用）
+├── compose.prod.yaml          # 本番相当スタック（Nginx proxy + Backend + PostgreSQL + Redis）
+├── .env.example               # 環境変数テンプレート（ローカル用）
+├── .env.prod.example          # 環境変数テンプレート（本番用）
 ├── AGENTS.md                  # AI コーディングエージェント向けルール要約
 ├── DEVELOPMENT.md             # 開発ガイドライン・設計規約
 ├── docs/
 │   ├── architecture.md        # 現行アーキテクチャ・仕様概要
 │   └── adr/                   # Architecture Decision Records
-├── backend/                   # Spring Boot REST API (dev.foundry)
-└── frontend/                  # Vite + React + TypeScript SPA
+├── backend/                   # Spring Boot REST API (dev.foundry) + Dockerfile
+└── frontend/                  # Vite + React + TypeScript SPA + Nginx Dockerfile
 ```
 
 ## クイックスタート
@@ -99,6 +101,19 @@ pnpm dev
 
 本番環境では `APP_BOOTSTRAP_ADMIN_USERNAME` / `APP_BOOTSTRAP_ADMIN_PASSWORD`（および任意で `APP_BOOTSTRAP_ADMIN_EMAIL`）を指定した場合のみ、起動時に初回管理者が作成されます。
 
+### 本番相当コンテナ起動（Nginx リバースプロキシ + Backend）
+
+`compose.prod.yaml` では、非 root の Nginx コンテナ（`frontend/Dockerfile`）が `/` で SPA を配信し、`/api/` を Backend コンテナ（`backend/Dockerfile`、`prod` プロファイル）へリバースプロキシします。ホスト側には `proxy` のポート（既定 `8080`）のみ公開されます。
+
+```bash
+cp .env.prod.example .env.prod
+# .env.prod のシークレット（POSTGRES_PASSWORD / APP_REMEMBER_ME_KEY 等）を編集してから起動
+# ※ ローカル HTTP で疎通確認する場合は COOKIE_SECURE=false を設定
+docker compose --env-file .env.prod -f compose.prod.yaml up -d --build --wait
+```
+
+Nginx のセキュリティヘッダ・プロキシ仕様・`prod` プロファイルの構成詳細は [docs/architecture.md](./docs/architecture.md) を参照してください。
+
 ## ドキュメント
 
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — 新機能追加手順・設計規約・セキュリティチェックリスト
@@ -137,7 +152,12 @@ cd frontend && pnpm exec playwright test
 | `MAILPIT_SMTP_PORT` | `1025` | SMTP ポート |
 | `MAILPIT_UI_PORT` | `8025` | Mailpit Web UI ポート |
 | `SERVER_PORT` | `8080` | Backend HTTP ポート |
-| `SPRINGDOC_ENABLED` | `true` | OpenAPI (`/v3/api-docs`)・Swagger UI の有効化（本番では `false` 推奨） |
+| `SPRINGDOC_ENABLED` | `true`（`prod`: `false`） | OpenAPI (`/v3/api-docs`)・Swagger UI の有効化 |
+| `COOKIE_SECURE` | `false`（`prod`: `true`） | セッション Cookie の `Secure` 属性 |
+| `LOG_STRUCTURED_FORMAT` | （未設定、`prod`: `ecs`） | コンソール構造化ログ形式（`ecs` / `logstash` / `gelf` / 空文字で無効） |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework` | リバースプロキシ配下の `X-Forwarded-*` ヘッダー処理方式 |
+| `APP_PORT` | `8080` | `compose.prod.yaml` の Nginx 公開ポート |
+| `APP_FRONTEND_BASE_URL` | `http://localhost:5173`（`prod` 例: `https://app.example.com`） | メール内リンクの公開ベース URL |
 | `APP_REMEMBER_ME_KEY` | `local-dev-change-me` | Remember-Me 署名キー（本番では必須・強固な値を設定） |
 | `APP_PASSWORD_MIN_LENGTH` | `10` | パスワード最小文字数 |
 | `APP_LOCKOUT_DURATION` | `PT15M` | 時限ロックアウト期間（ISO-8601 Duration） |

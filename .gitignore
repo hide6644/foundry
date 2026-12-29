@@ -13,8 +13,9 @@ frontend/test-results/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.prod.example
 
 # IDE / OS
 .idea/

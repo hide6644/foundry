@@ -93,6 +93,8 @@
 - [ ] すべての管理 API に `@PreAuthorize`（および URL 認可）が設定されていること
 - [ ] シークレット・初期管理者資格情報は環境変数経由とし、ローカル用既定値は `application-local.yml` のみに限定していること
 - [ ] 本番環境では `SPRINGDOC_ENABLED=false` を設定し、OpenAPI / Swagger UI の公開を制御していること
+- [ ] `frontend/nginx/default.conf.template` で `add_header` を追加した `location` ブロックには `include /etc/nginx/snippets/security-headers.conf;` を忘れないこと
+- [ ] `frontend/nginx/default.conf.template` の `client_max_body_size` と Backend の `spring.servlet.multipart.max-request-size` を整合させていること
 
 ---
 
