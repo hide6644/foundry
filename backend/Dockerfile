@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM maven:3.9-eclipse-temurin-25 AS builder
+FROM maven:3.10.2-eclipse-temurin-27 AS builder
 WORKDIR /workspace
 
 COPY pom.xml .
