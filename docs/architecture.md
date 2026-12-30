@@ -21,7 +21,7 @@ flowchart LR
 
 ### 本番コンテナ・リバースプロキシ構成
 - **Backend（`backend/Dockerfile`）**: `maven:3.9-eclipse-temurin-25` でビルド後に `java -Djarmode=tools -jar target/app.jar extract` で依存ライブラリとアプリ JAR を分離抽出し、`eclipse-temurin:25-jre` 上で非 root ユーザー `foundry` として実行します。`HEALTHCHECK` は `/actuator/health/readiness` を参照します。
-- **Frontend / Proxy（`frontend/Dockerfile`, `frontend/nginx/`）**: `node:24-alpine` + `pnpm@12` でビルドした静的成果物を `nginxinc/nginx-unprivileged:stable-alpine` へ配置します。
+- **Frontend / Proxy（`frontend/Dockerfile`, `frontend/nginx/`）**: `node:26-alpine` + `pnpm@12` でビルドした静的成果物を `nginxinc/nginx-unprivileged:stable-alpine` へ配置します。
   - **セキュリティヘッダ**（`frontend/nginx/security-headers.conf`）: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, および `X-Forwarded-Proto: https` / HTTPS 接続時のみ有効な条件付き `Strict-Transport-Security` を付与します（`add_header` 定義のある全 `location` で明示的に `include`）。
   - **プロキシ設定**（`frontend/nginx/default.conf.template`）: `NGINX_ENVSUBST_FILTER=^BACKEND_UPSTREAM$` で `${BACKEND_UPSTREAM}` のみ置換し、`/api/` では `X-Forwarded-*` 転送・`proxy_buffering off`（ストリーミングエクスポート対応）・`client_max_body_size 26m`・重複防止の `proxy_hide_header`（`X-Frame-Options` / `X-Content-Type-Options` / `Strict-Transport-Security`）を適用します。`/v3/api-docs` および `/actuator/**` はプロキシ対象外（内部専用）です。
   - **ヘルスチェック**: `/nginx-health` で `200 ok` を返します。

@@ -43,7 +43,7 @@ foundry/
 ### 前提ツール
 - Docker / Docker Compose
 - Java 25 / Maven
-- Node.js 24 (LTS) / pnpm 12
+- Node.js 26 (LTS) / pnpm 12
 
 ### 1. インフラ起動
 
