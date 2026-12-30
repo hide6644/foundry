@@ -9,7 +9,7 @@
 ## Decision
 - `app_user` に `deleted_at TIMESTAMPTZ` を追加し、一括削除は **論理削除（`deleted_at` 設定＋`enabled = false`）** とする。
 - 既存の `UNIQUE (username)` / `UNIQUE (email)` 制約を廃止し、PostgreSQL の **部分ユニークインデックス（`WHERE deleted_at IS NULL` かつ `LOWER(...)`）** へ置き換える。
-- 論理削除と同時に、対象ユーザーの未使用ワンタイムトークン失効・アクティブセッション削除・Remember-Me トークン削除を実行する。
+- 論理削除と同時に、対象ユーザーの未使用ワンタイムトークン失効・アクティブユーザー追跡解除（自己削除時は即時セッション失効）・Remember-Me トークン削除を実行する。
 
 ## Alternatives Considered
 - **物理削除**: 監査証跡や将来的な業務テーブル（伝票・申請履歴）との参照整合性が保てなくなるため不採用。

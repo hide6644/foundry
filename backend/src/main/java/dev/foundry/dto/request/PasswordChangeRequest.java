@@ -15,9 +15,9 @@ public record PasswordChangeRequest(
         @Schema(description = "Current password", requiredMode = Schema.RequiredMode.REQUIRED)
         String currentPassword,
         @NotBlank
-        @Size(min = 10, max = 80)
+        @Size(max = 80)
         @StrongPassword
-        @Schema(description = "New password (10-80 characters, not commonly weak)", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "New password (up to 80 characters, meeting minimum length and strength policy)", requiredMode = Schema.RequiredMode.REQUIRED)
         String newPassword,
         @NotBlank
         @Size(max = 80)

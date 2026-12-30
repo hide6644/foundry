@@ -1,6 +1,5 @@
 package dev.foundry.service;
 
-import dev.foundry.domain.AuthToken;
 import dev.foundry.domain.AuthTokenType;
 import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
@@ -103,7 +102,7 @@ public class AdminUserService {
     @Transactional
     public AuthUserResponse createUser(AdminUserCreateRequest request, Locale locale) {
         String normalizedUsername = User.normalizeUsername(request.username());
-        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(request.email());
 
         List<FieldErrorDetail> fieldErrors = new ArrayList<>();
         String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
@@ -116,15 +115,14 @@ public class AdminUserService {
         }
         Set<Role> resolvedRoles = resolveRoles(request.roles(), fieldErrors, locale);
         if (!fieldErrors.isEmpty()) {
-            String validationMessage = messageSource.getMessage("errors.validation", null, "Validation failed.", locale);
-            throw new ApiValidationException(validationMessage, fieldErrors);
+            throw new ApiValidationException(fieldErrors);
         }
 
         User user = new User(
                 normalizedUsername,
                 passwordEncoder.encode(request.password()),
                 request.firstName().trim(),
-                trimToNull(request.lastName()),
+                User.trimToNull(request.lastName()),
                 normalizedEmail
         );
         user.setEnabled(request.enabled());
@@ -148,7 +146,7 @@ public class AdminUserService {
             throw new OptimisticLockConflictException("errors.conflict");
         }
 
-        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(request.email());
         List<FieldErrorDetail> fieldErrors = new ArrayList<>();
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(normalizedEmail, id)) {
             String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
@@ -156,13 +154,12 @@ public class AdminUserService {
         }
         Set<Role> resolvedRoles = resolveRoles(request.roles(), fieldErrors, locale);
         if (!fieldErrors.isEmpty()) {
-            String validationMessage = messageSource.getMessage("errors.validation", null, "Validation failed.", locale);
-            throw new ApiValidationException(validationMessage, fieldErrors);
+            throw new ApiValidationException(fieldErrors);
         }
 
         boolean wasLocked = user.isAccountLocked() || user.getLockedUntil() != null;
         user.setFirstName(request.firstName().trim());
-        user.setLastName(trimToNull(request.lastName()));
+        user.setLastName(User.trimToNull(request.lastName()));
         user.setEmail(normalizedEmail);
         user.setEnabled(request.enabled());
         user.setAccountLocked(request.accountLocked());
@@ -188,22 +185,16 @@ public class AdminUserService {
 
         if (!targets.isEmpty()) {
             Instant now = Instant.now();
+            List<Long> deletedIds = new ArrayList<>(targets.size());
             for (User target : targets) {
                 target.markDeleted(now);
-                for (AuthTokenType tokenType : AuthTokenType.values()) {
-                    List<AuthToken> unusedTokens = authTokenRepository.findByUserIdAndTokenTypeAndUsedAtIsNull(
-                            target.getId(),
-                            tokenType
-                    );
-                    for (AuthToken token : unusedTokens) {
-                        token.markUsed(now);
-                    }
-                }
+                deletedIds.add(target.getId());
             }
             userRepository.saveAll(targets);
             userRepository.flush();
+            authTokenRepository.markUnusedTokensUsedByUserIds(deletedIds, now);
+            activeUserTracker.removeUsers(deletedIds);
             for (User target : targets) {
-                activeUserTracker.removeUser(target.getId());
                 persistentTokenRepository.removeUserTokens(target.getUsername());
             }
         }
@@ -222,13 +213,5 @@ public class AdminUserService {
             fieldErrors.add(new FieldErrorDetail("roles", "ROLE_NOT_FOUND", roleNotFound));
         }
         return roles;
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

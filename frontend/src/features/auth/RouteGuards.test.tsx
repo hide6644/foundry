@@ -1,11 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../api/client";
 import type { AuthUser } from "../../api/types";
-import { AppContent, createAppQueryClient } from "../../App";
 import { setAppLanguage } from "../../i18n";
+import { adminUserFixture, renderApp } from "../../test/renderApp";
 
 const regularUser: AuthUser = {
   id: 2,
@@ -17,17 +15,6 @@ const regularUser: AuthUser = {
   accountLocked: false,
   version: 0,
   roles: ["ROLE_USER"],
-};
-
-const adminUser: AuthUser = {
-  id: 1,
-  username: "administrator",
-  firstName: "Admin",
-  email: "admin@foo.bar",
-  enabled: true,
-  accountLocked: false,
-  version: 0,
-  roles: ["ROLE_ADMIN"],
 };
 
 function renderWithUser(path: string, user: AuthUser | null) {
@@ -46,14 +33,7 @@ function renderWithUser(path: string, user: AuthUser | null) {
     } as never;
   });
 
-  const client = createAppQueryClient();
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <AppContent />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return renderApp([path]);
 }
 
 describe("RouteGuards and layout", () => {
@@ -76,7 +56,7 @@ describe("RouteGuards and layout", () => {
   });
 
   it("renders admin layout with sidebar and admin navigation for ROLE_ADMIN", async () => {
-    renderWithUser("/admin", adminUser);
+    renderWithUser("/admin", adminUserFixture);
     const headings = await screen.findAllByRole("heading", { name: "Administration" });
     expect(headings.length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("complementary", { name: "Administration" })).toBeInTheDocument();

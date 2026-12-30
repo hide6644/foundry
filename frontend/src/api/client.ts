@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { getAppLanguage } from "../i18n";
+import { getCookie } from "../lib/cookies";
 import type { paths } from "./generated/schema";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -14,19 +15,8 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
-export function readCookie(name: string): string | undefined {
-  const prefix = `${encodeURIComponent(name)}=`;
-  for (const part of document.cookie.split(";")) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(prefix)) {
-      return decodeURIComponent(trimmed.slice(prefix.length));
-    }
-  }
-  return undefined;
-}
-
 export async function ensureCsrfToken(): Promise<string | undefined> {
-  const existing = readCookie("XSRF-TOKEN");
+  const existing = getCookie("XSRF-TOKEN");
   if (existing) {
     return existing;
   }
@@ -38,7 +28,7 @@ export async function ensureCsrfToken(): Promise<string | undefined> {
         "Accept-Language": getAppLanguage(),
       },
     })
-      .then(() => readCookie("XSRF-TOKEN"))
+      .then(() => getCookie("XSRF-TOKEN"))
       .catch(() => undefined)
       .finally(() => {
         csrfInFlight = null;
@@ -47,33 +37,65 @@ export async function ensureCsrfToken(): Promise<string | undefined> {
   return csrfInFlight;
 }
 
+async function attachRequestHeaders(method: string, headers: Headers): Promise<void> {
+  headers.set("Accept-Language", getAppLanguage());
+  if (UNSAFE_METHODS.has(method.toUpperCase())) {
+    let token = getCookie("XSRF-TOKEN");
+    if (!token) {
+      token = await ensureCsrfToken();
+    }
+    if (token) {
+      headers.set("X-XSRF-TOKEN", token);
+    }
+  }
+}
+
+function handleUnauthorizedResponse(url: string, status: number): void {
+  if (status !== 401 || !unauthorizedHandler) {
+    return;
+  }
+  let pathname = url;
+  try {
+    pathname = new URL(url, window.location.origin).pathname;
+  } catch {
+    // Keep raw URL fallback
+  }
+  if (!IGNORED_401_PATHS.has(pathname)) {
+    unauthorizedHandler();
+  }
+}
+
+export async function apiFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+): Promise<Response> {
+  const method = init.method ?? (input instanceof Request ? input.method : "GET");
+  const headers = new Headers(input instanceof Request ? input.headers : undefined);
+  if (init.headers) {
+    new Headers(init.headers).forEach((value, key) => {
+      headers.set(key, value);
+    });
+  }
+  await attachRequestHeaders(method, headers);
+
+  const response = await globalThis.fetch(input, {
+    ...init,
+    method,
+    headers,
+    credentials: "same-origin",
+  });
+  const url = input instanceof Request ? input.url : String(input);
+  handleUnauthorizedResponse(url, response.status);
+  return response;
+}
+
 const localeAndCsrfMiddleware: Middleware = {
   async onRequest({ request }) {
-    request.headers.set("Accept-Language", getAppLanguage());
-
-    if (UNSAFE_METHODS.has(request.method.toUpperCase())) {
-      let token = readCookie("XSRF-TOKEN");
-      if (!token) {
-        token = await ensureCsrfToken();
-      }
-      if (token) {
-        request.headers.set("X-XSRF-TOKEN", token);
-      }
-    }
+    await attachRequestHeaders(request.method, request.headers);
     return request;
   },
   async onResponse({ request, response }) {
-    if (response.status === 401 && unauthorizedHandler) {
-      let pathname = request.url;
-      try {
-        pathname = new URL(request.url, window.location.origin).pathname;
-      } catch {
-        // Keep raw URL fallback
-      }
-      if (!IGNORED_401_PATHS.has(pathname)) {
-        unauthorizedHandler();
-      }
-    }
+    handleUnauthorizedResponse(request.url, response.status);
     return response;
   },
 };

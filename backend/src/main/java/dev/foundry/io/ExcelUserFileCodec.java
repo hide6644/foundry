@@ -6,7 +6,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Cell;
@@ -71,12 +70,11 @@ public class ExcelUserFileCodec {
 
     public void write(
             OutputStream outputStream,
-            Locale locale,
+            String[] headers,
             Consumer<Consumer<ExportedUserRow>> rowStreamer
     ) {
         try (SXSSFWorkbook workbook = new SXSSFWorkbook(100)) {
             Sheet sheet = workbook.createSheet("users");
-            String[] headers = ExportedUserRow.headersFor(locale);
 
             Row headerRow = sheet.createRow(0);
             for (int col = 0; col < headers.length; col++) {

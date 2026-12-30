@@ -85,6 +85,18 @@ public class User extends BaseSoftDeletableEntity {
         return username == null ? null : username.trim().toLowerCase(Locale.ROOT);
     }
 
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    public static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     public void normalizeUsername() {
         this.username = normalizeUsername(this.username);
     }
@@ -117,10 +129,6 @@ public class User extends BaseSoftDeletableEntity {
         if (role != null) {
             this.roles.add(role);
         }
-    }
-
-    public void clearRoles() {
-        this.roles.clear();
     }
 
     public void replaceRoles(Collection<Role> newRoles) {

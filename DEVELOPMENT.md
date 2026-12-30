@@ -28,7 +28,7 @@
 新機能は原則として以下の順で実装します。
 
 1. **DB マイグレーション**: `backend/src/main/resources/db/migration/V{n}__<summary>.sql` を追加する（適用済みマイグレーションは原則改変しない）。
-2. **Domain / Repository**: Entity（`BaseAuditEntity` 継承・必要に応じ `deleted_at` と `@Version`）および Repository を作成する。
+2. **Domain / Repository**: Entity（`BaseAuditEntity` / `BaseSoftDeletableEntity` 継承・必要に応じ `deleted_at` と `@Version`）および Repository を作成する。
 3. **Service / DTO / Controller**: リクエスト・レスポンス DTO を目的別に分離して実装し、Controller に認可（`@PreAuthorize`）と OpenAPI アノテーションを付与する。
 4. **Backend テスト & OpenAPI 出力**: `cd backend && mvn test` を実行し、`backend/target/openapi.json` を最新化する。
 5. **Frontend API 型生成**: `cd frontend && pnpm run generate:api` で `src/api/generated/schema.d.ts` を再生成する。
@@ -55,7 +55,7 @@
 
 ### 認証・セッション
 - 認証は同一オリジン Redis バックの Spring Session（`HttpOnly; SameSite=Lax`）＋ SPA CSRF（`XSRF-TOKEN` / `X-XSRF-TOKEN`）。
-- カスタムログイン・本登録検証・プロフィール更新など認証情報を更新する処理では、必ず `SecurityContextRepository.saveContext(...)` を明示的に呼び出す。
+- カスタムログイン・本登録検証・プロフィール更新・ログアウト・自己削除など認証/セッション情報を更新する処理では、`SecurityContextRepository` と `ActiveUserTracker` の同期を保つため必ず `SessionAuthHelper` を経由する。
 - Remember-Me は `persistent_logins` による永続化とトークンローテーションを使用し、ログアウト時は現在セッションの系列のみ削除する。
 - アカウントロックは `locked_until` による時限ロックを基本とする（永久ロックは管理者操作のみ）。
 
@@ -69,6 +69,7 @@
 ### リソース管理・警告
 - `StreamingResponseBody` に渡される `OutputStream` は呼び出し元が閉じるため、`StreamUtils.nonClosing(outputStream)` でラップしてラッパーの writer を `try-with-resources` でクローズする。
 - 非推奨 API 警告ゼロを維持する。
+- Checkstyle（`maven-checkstyle-plugin`、`backend/config/checkstyle/checkstyle.xml`）により、`src/main/java` および `src/test/java` の未使用・重複・ワイルドカード import を `validate` フェーズで自動検証する。
 
 ---
 
@@ -101,6 +102,9 @@
 ## 6. 共通化ポリシー（Rule of Three）
 
 - **1 機能しかないものは無理に抽象化しない。** 2〜3 機能で同じパターンが現れたタイミングで共通化する。
+- 既存の共通基盤は新規実装で再利用する：
+  - Backend: `BaseAuditEntity`, `BaseSoftDeletableEntity`, `PageRequestHelper`, `PagedResponse.from`, `SpecificationUtils`, `SessionAuthHelper`
+  - Frontend: `Modal`, `FormField`, `ConflictAlert`, `DataTable`, `LocalizedNameFields`, `buttonVariants`, `apiFetch`, `queryKeys`, `useListQueryParams`, `download.ts`
 - たとえば CSV / Excel / XML のストリーミング入出力基盤は、別マスタでも同様の入出力要件が発生した際に `TabularExportColumn<T>` 等へ汎用化する。
 
 ---
@@ -108,8 +112,8 @@
 ## 7. 検証コマンド
 
 ```bash
-# Backend 非推奨警告チェック付きコンパイル
-cd backend && mvn clean test-compile -Dmaven.compiler.showDeprecation=true
+# Backend Checkstyle（import 検証）・非推奨警告チェック付きコンパイル（警告エラー扱い）
+cd backend && mvn clean test-compile -Dmaven.compiler.showDeprecation=true -Dmaven.compiler.failOnWarning=true
 
 # Backend 全テスト（Testcontainers PostgreSQL/Redis + GreenMail + ArchUnit）
 cd backend && mvn test

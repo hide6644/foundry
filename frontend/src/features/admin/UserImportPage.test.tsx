@@ -1,22 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../api/client";
-import type { AuthUser, UserImportResult } from "../../api/types";
-import { AppContent, createAppQueryClient } from "../../App";
+import type { UserImportResult } from "../../api/types";
 import { setAppLanguage } from "../../i18n";
-
-const adminUser: AuthUser = {
-  id: -1,
-  username: "administrator",
-  firstName: "admin",
-  email: "admin@foo.bar",
-  enabled: true,
-  accountLocked: false,
-  version: 0,
-  roles: ["ROLE_ADMIN"],
-};
+import { adminUserFixture, renderApp } from "../../test/renderApp";
 
 describe("UserImportPage", () => {
   beforeEach(async () => {
@@ -24,7 +11,7 @@ describe("UserImportPage", () => {
     await setAppLanguage("en");
     document.cookie = "XSRF-TOKEN=csrf-tok; path=/";
     vi.spyOn(apiClient, "GET").mockResolvedValue({
-      data: adminUser,
+      data: adminUserFixture,
       error: undefined,
       response: new Response(null, { status: 200 }),
     } as never);
@@ -42,14 +29,7 @@ describe("UserImportPage", () => {
       }),
     );
 
-    const client = createAppQueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/admin/master/users/import"]}>
-          <AppContent />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderApp(["/admin/master/users/import"]);
 
     expect(await screen.findByRole("heading", { name: "Import Users" })).toBeInTheDocument();
     expect(screen.getByText("Import File Layout (4 Columns, No Password)")).toBeInTheDocument();

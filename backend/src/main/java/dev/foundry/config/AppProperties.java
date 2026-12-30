@@ -1,6 +1,8 @@
 package dev.foundry.config;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app")
@@ -36,6 +38,11 @@ public record AppProperties(
             int credentialsExpiredDays,
             int passwordMinLength
     ) {
+        public Instant nextCredentialsExpiredDate() {
+            return credentialsExpiredDays > 0
+                    ? Instant.now().plus(credentialsExpiredDays, ChronoUnit.DAYS)
+                    : null;
+        }
     }
 
     public record Bootstrap(

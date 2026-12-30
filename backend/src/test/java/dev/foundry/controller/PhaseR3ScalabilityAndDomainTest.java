@@ -9,9 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.util.GreenMail;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import com.opencsv.CSVReader;
 import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
@@ -19,19 +17,17 @@ import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.ActiveUserTracker;
 import dev.foundry.service.AdminSystemService;
+import dev.foundry.support.GreenMailTestSupport;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
-import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,40 +37,20 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestContainerConfig.class)
+@Import({PostgresTestContainerConfig.class, GreenMailTestSupport.class})
 @ActiveProfiles("test")
 class PhaseR3ScalabilityAndDomainTest {
 
-    private static final GreenMail greenMail = new GreenMail(ServerSetupTest.SMTP.dynamicPort())
-            .withConfiguration(GreenMailConfiguration.aConfig().withDisabledAuthentication());
-
-    static {
-        greenMail.start();
-    }
-
-    @AfterAll
-    static void stopMailServer() {
-        greenMail.stop();
-    }
-
-    @DynamicPropertySource
-    static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.mail.host", () -> "127.0.0.1");
-        registry.add("spring.mail.port", () -> greenMail.getSmtp().getPort());
-    }
+    private static final GreenMail greenMail = GreenMailTestSupport.greenMail();
 
     @Autowired
     private MockMvc mockMvc;
@@ -109,8 +85,8 @@ class PhaseR3ScalabilityAndDomainTest {
     }
 
     @Test
-    void rolesAreCachedInRedisWithTtlAndReloadRefreshesCache() throws Exception {
-        SessionClient admin = login("administrator", "administrator", false);
+    void rolesAreCachedInRedisWithTtlAndReloadFromDbOnExpiry() throws Exception {
+        MockMvcSessionClient admin = login("administrator", "administrator", false);
         try {
             assertThat(redisTemplate.hasKey(AdminSystemService.ROLES_CACHE_KEY)).isFalse();
 
@@ -151,7 +127,7 @@ class PhaseR3ScalabilityAndDomainTest {
                 .extracting(ActiveUserTracker.ActiveUserEntry::username)
                 .contains("r3softusr");
 
-        SessionClient admin = login("administrator", "administrator", false);
+        MockMvcSessionClient admin = login("administrator", "administrator", false);
         mockMvc.perform(admin.applyWithCsrf(post("/api/admin/users/bulk-delete"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[" + softUser.getId() + "]}"))
@@ -181,8 +157,8 @@ class PhaseR3ScalabilityAndDomainTest {
                 .andExpect(jsonPath("$.totalElements").value(0));
 
         // Login rejected for soft-deleted user
-        SessionClient guest = new SessionClient();
-        guest.csrf = fetchCsrf(guest);
+        MockMvcSessionClient guest = new MockMvcSessionClient();
+        guest.fetchCsrf(mockMvc);
         mockMvc.perform(guest.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"r3softusr\",\"password\":\"StrongPass123!\",\"rememberMe\":false}"))
@@ -205,7 +181,7 @@ class PhaseR3ScalabilityAndDomainTest {
 
     @Test
     void supportsLongRfcEmailsUpTo254CharsAndRejectsOver255() throws Exception {
-        SessionClient admin = login("administrator", "administrator", false);
+        MockMvcSessionClient admin = login("administrator", "administrator", false);
 
         String email120 = "a".repeat(40) + "@" + "b".repeat(30) + "." + "c".repeat(36) + ".example.com";
         assertThat(email120).hasSize(120);
@@ -284,7 +260,7 @@ class PhaseR3ScalabilityAndDomainTest {
         createUser("r3exp_other", "StrongPass123!", "r3exp_other@example.com");
         User deleted = createUser("r3exp_deleted", "StrongPass123!", "r3exp_deleted@example.com");
 
-        SessionClient admin = login("administrator", "administrator", false);
+        MockMvcSessionClient admin = login("administrator", "administrator", false);
         mockMvc.perform(admin.applyWithCsrf(post("/api/admin/users/bulk-delete"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userIds\":[" + deleted.getId() + "]}"))
@@ -364,57 +340,7 @@ class PhaseR3ScalabilityAndDomainTest {
         return userRepository.saveAndFlush(user);
     }
 
-    private SessionClient login(String username, String password, boolean rememberMe) throws Exception {
-        SessionClient client = new SessionClient();
-        client.csrf = fetchCsrf(client);
-        MockHttpServletResponse loginResponse = mockMvc.perform(client.applyWithCsrf(post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"rememberMe\":" + rememberMe + "}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(loginResponse);
-        return client;
-    }
-
-    private String fetchCsrf(SessionClient client) throws Exception {
-        MockHttpServletResponse csrfResponse = mockMvc.perform(client.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(csrfResponse);
-        Cookie xsrf = client.cookies.get("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
-        return xsrf.getValue();
-    }
-
-    private static final class SessionClient {
-        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
-        private String csrf;
-
-        void update(MockHttpServletResponse response) {
-            Cookie[] responseCookies = response.getCookies();
-            if (responseCookies == null) {
-                return;
-            }
-            for (Cookie cookie : responseCookies) {
-                if (cookie.getMaxAge() == 0) {
-                    cookies.remove(cookie.getName());
-                } else {
-                    cookies.put(cookie.getName(), cookie);
-                }
-            }
-        }
-
-        MockHttpServletRequestBuilder apply(MockHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder;
-        }
-
-        MockHttpServletRequestBuilder applyWithCsrf(MockHttpServletRequestBuilder builder) {
-            return apply(builder).header("X-XSRF-TOKEN", csrf);
-        }
+    private MockMvcSessionClient login(String username, String password, boolean rememberMe) throws Exception {
+        return MockMvcSessionClient.login(mockMvc, username, password, rememberMe);
     }
 }

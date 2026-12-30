@@ -9,8 +9,9 @@ import { extractApiError } from "../../api/types";
 import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { FormField, getFormFieldAria } from "../../components/common/FormField";
+import { LocalizedNameFields } from "../../components/common/LocalizedNameFields";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -19,7 +20,12 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { applyApiFieldErrors, EMAIL_MAX_LENGTH } from "../../lib/validation";
+import {
+  applyApiFieldErrors,
+  emailSchema,
+  firstNameSchema,
+  lastNameSchema,
+} from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
 interface ProfileFormValues {
@@ -31,33 +37,19 @@ interface ProfileFormValues {
 const PROFILE_FIELDS = ["firstName", "lastName", "email"] as const;
 
 export function ProfileEditPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, setUser, refreshUser } = useAuth();
   const { pushMessage } = useFlashMessages();
   const [formError, setFormError] = useState<string | null>(null);
   const [hasConflict, setHasConflict] = useState(false);
-  const isJapanese = i18n.language === "ja";
 
   const schema = useMemo(
     () =>
       z.object({
-        firstName: z
-          .string()
-          .trim()
-          .min(1, t("validation.required"))
-          .max(64, t("validation.maxLength", { max: 64 })),
-        lastName: z
-          .string()
-          .trim()
-          .max(64, t("validation.maxLength", { max: 64 }))
-          .optional(),
-        email: z
-          .string()
-          .trim()
-          .min(1, t("validation.required"))
-          .email(t("validation.email"))
-          .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
+        firstName: firstNameSchema(t),
+        lastName: lastNameSchema(t),
+        email: emailSchema(t),
       }),
     [t],
   );
@@ -124,35 +116,6 @@ export function ProfileEditPage() {
     }
   };
 
-  const firstNameField = (
-    <FormField
-      htmlFor="profile-first-name"
-      label={t("user.firstName")}
-      required
-      error={errors.firstName?.message}
-    >
-      <Input
-        id="profile-first-name"
-        {...getFormFieldAria("profile-first-name", errors.firstName?.message)}
-        {...register("firstName")}
-      />
-    </FormField>
-  );
-
-  const lastNameField = (
-    <FormField
-      htmlFor="profile-last-name"
-      label={t("user.lastName")}
-      error={errors.lastName?.message}
-    >
-      <Input
-        id="profile-last-name"
-        {...getFormFieldAria("profile-last-name", errors.lastName?.message)}
-        {...register("lastName")}
-      />
-    </FormField>
-  );
-
   return (
     <AppLayout title={t("screens.profile.title")}>
       <div className="mx-auto max-w-2xl">
@@ -185,19 +148,7 @@ export function ProfileEditPage() {
                 </div>
               </FormField>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {isJapanese ? (
-                  <>
-                    {lastNameField}
-                    {firstNameField}
-                  </>
-                ) : (
-                  <>
-                    {firstNameField}
-                    {lastNameField}
-                  </>
-                )}
-              </div>
+              <LocalizedNameFields idPrefix="profile" register={register} errors={errors} />
 
               <FormField
                 htmlFor="profile-email"
@@ -231,10 +182,8 @@ export function ProfileEditPage() {
                 >
                   {t("button.reset")}
                 </Button>
-                <Link to="/">
-                  <Button type="button" variant="ghost">
-                    {t("button.cancel")}
-                  </Button>
+                <Link to="/" className={buttonVariants({ variant: "ghost" })}>
+                  {t("button.cancel")}
                 </Link>
               </div>
             </form>

@@ -21,7 +21,6 @@ interface FlashMessageContextValue {
   messages: FlashMessage[];
   pushMessage: (variant: FlashVariant, text: string) => void;
   dismissMessage: (id: number) => void;
-  clearMessages: () => void;
 }
 
 const FlashMessageContext = createContext<FlashMessageContextValue | null>(null);
@@ -61,14 +60,6 @@ export function FlashMessageProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const clearMessages = useCallback(() => {
-    for (const timer of timersRef.current.values()) {
-      clearTimeout(timer);
-    }
-    timersRef.current.clear();
-    setMessages([]);
-  }, []);
-
   useEffect(() => {
     const timers = timersRef.current;
     return () => {
@@ -80,8 +71,8 @@ export function FlashMessageProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ messages, pushMessage, dismissMessage, clearMessages }),
-    [messages, pushMessage, dismissMessage, clearMessages],
+    () => ({ messages, pushMessage, dismissMessage }),
+    [messages, pushMessage, dismissMessage],
   );
 
   return <FlashMessageContext.Provider value={value}>{children}</FlashMessageContext.Provider>;

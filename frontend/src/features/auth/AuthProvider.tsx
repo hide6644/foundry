@@ -3,10 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { apiClient, ensureCsrfToken, setUnauthorizedHandler } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
 import type { AuthUser } from "../../api/types";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
-
-export const AUTH_ME_QUERY_KEY = ["auth", "me"] as const;
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -27,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
 
   const { data: user = null, isLoading } = useQuery<AuthUser | null>({
-    queryKey: AUTH_ME_QUERY_KEY,
+    queryKey: queryKeys.auth.me,
     queryFn: async () => {
       const { data, response } = await apiClient.GET("/api/auth/me");
       if (response.status === 401 || !data) {
@@ -45,7 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+      queryClient.clear();
+      queryClient.setQueryData(queryKeys.auth.me, null);
       pushMessage("error", t("messages.sessionExpired"));
       navigate("/login", { replace: true });
     });
@@ -56,13 +56,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setUser = useCallback(
     (nextUser: AuthUser | null) => {
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, nextUser);
+      queryClient.setQueryData(queryKeys.auth.me, nextUser);
     },
     [queryClient],
   );
 
   const refreshUser = useCallback(async () => {
-    await queryClient.invalidateQueries({ queryKey: AUTH_ME_QUERY_KEY });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.auth.me });
   }, [queryClient]);
 
   const logout = useCallback(async () => {
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiClient.POST("/api/auth/logout");
     } finally {
       queryClient.clear();
-      queryClient.setQueryData(AUTH_ME_QUERY_KEY, null);
+      queryClient.setQueryData(queryKeys.auth.me, null);
       navigate("/login", { replace: true });
     }
   }, [navigate, queryClient]);

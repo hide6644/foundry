@@ -22,6 +22,7 @@ import org.springframework.security.authentication.CredentialsExpiredException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.util.StringUtils;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -79,7 +81,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiValidationException.class)
     public ResponseEntity<ErrorResponse> handleApiValidation(ApiValidationException ex) {
         Locale locale = LocaleContextHolder.getLocale();
-        String message = resolveMessage("errors.validation", locale, ex.getMessage());
+        String message = StringUtils.hasText(ex.getMessage())
+                ? ex.getMessage()
+                : resolveMessage("errors.validation", locale, "Validation failed.");
         return jsonError(HttpStatus.BAD_REQUEST, new ErrorResponse("VALIDATION_ERROR", message, ex.getFieldErrors()));
     }
 
@@ -130,10 +134,11 @@ public class GlobalExceptionHandler {
         ));
     }
 
-    @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ErrorResponse> handleNotFound(ResourceNotFoundException ex) {
+    @ExceptionHandler({ResourceNotFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<ErrorResponse> handleNotFound(Exception ex) {
         Locale locale = LocaleContextHolder.getLocale();
-        String message = resolveMessage(ex.getMessageKey(), locale, "Resource not found.");
+        String key = ex instanceof ResourceNotFoundException rnfe ? rnfe.getMessageKey() : "errors.notFound";
+        String message = resolveMessage(key, locale, "Resource not found.");
         return jsonError(HttpStatus.NOT_FOUND, new ErrorResponse("NOT_FOUND", message));
     }
 

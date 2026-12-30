@@ -7,6 +7,7 @@ import { cn } from "../../lib/utils";
 import { LanguageSwitcher } from "../common/LanguageSwitcher";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
+import { ADMIN_NAV_ITEMS } from "./adminNavItems";
 
 export function Header() {
   const { t } = useTranslation();
@@ -99,38 +100,17 @@ export function Header() {
                         className="absolute left-0 top-full z-40 mt-1 w-48 rounded-md border border-slate-200 bg-white py-1 shadow-lg"
                         role="menu"
                       >
-                        <Link
-                          to="/admin"
-                          role="menuitem"
-                          onClick={() => setAdminMenuOpen(false)}
-                          className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                        >
-                          {t("nav.adminTop")}
-                        </Link>
-                        <Link
-                          to="/admin/master"
-                          role="menuitem"
-                          onClick={() => setAdminMenuOpen(false)}
-                          className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                        >
-                          {t("nav.master")}
-                        </Link>
-                        <Link
-                          to="/admin/master/users"
-                          role="menuitem"
-                          onClick={() => setAdminMenuOpen(false)}
-                          className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                        >
-                          {t("nav.users")}
-                        </Link>
-                        <Link
-                          to="/admin/active-users"
-                          role="menuitem"
-                          onClick={() => setAdminMenuOpen(false)}
-                          className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
-                        >
-                          {t("nav.activeUsers")}
-                        </Link>
+                        {ADMIN_NAV_ITEMS.map((item) => (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            role="menuitem"
+                            onClick={() => setAdminMenuOpen(false)}
+                            className="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-100"
+                          >
+                            {t(item.labelKey)}
+                          </Link>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -202,26 +182,17 @@ export function Header() {
               </NavLink>
               {isAdmin && (
                 <div className="mt-1 space-y-1 border-t border-slate-100 pt-2">
-                  <NavLink to="/admin" end onClick={closeMenus} className={mobileLinkClass}>
-                    {t("nav.adminTop")}
-                  </NavLink>
-                  <NavLink to="/admin/master" end onClick={closeMenus} className={mobileLinkClass}>
-                    {t("nav.master")}
-                  </NavLink>
-                  <NavLink
-                    to="/admin/master/users"
-                    onClick={closeMenus}
-                    className={mobileLinkClass}
-                  >
-                    {t("nav.users")}
-                  </NavLink>
-                  <NavLink
-                    to="/admin/active-users"
-                    onClick={closeMenus}
-                    className={mobileLinkClass}
-                  >
-                    {t("nav.activeUsers")}
-                  </NavLink>
+                  {ADMIN_NAV_ITEMS.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={closeMenus}
+                      className={mobileLinkClass}
+                    >
+                      {t(item.labelKey)}
+                    </NavLink>
+                  ))}
                 </div>
               )}
               <div className="border-t border-slate-100 pt-2">

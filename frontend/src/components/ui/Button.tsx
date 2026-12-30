@@ -5,6 +5,9 @@ import { cn } from "../../lib/utils";
 type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "outline";
 type ButtonSize = "sm" | "md" | "lg";
 
+const baseButtonStyles =
+  "inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50";
+
 const variantStyles: Record<ButtonVariant, string> = {
   primary: "bg-sky-700 text-white hover:bg-sky-800 focus-visible:ring-sky-600 border-transparent",
   secondary:
@@ -20,6 +23,18 @@ const sizeStyles: Record<ButtonSize, string> = {
   md: "px-4 py-2 text-sm",
   lg: "px-5 py-2.5 text-base",
 };
+
+export function buttonVariants({
+  variant = "primary",
+  size = "md",
+  className,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}): string {
+  return cn(baseButtonStyles, variantStyles[variant], sizeStyles[size], className);
+}
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -46,12 +61,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50",
-        variantStyles[variant],
-        sizeStyles[size],
-        className,
-      )}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

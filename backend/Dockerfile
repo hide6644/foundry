@@ -6,6 +6,7 @@ WORKDIR /workspace
 COPY pom.xml .
 RUN mvn -B dependency:go-offline
 
+COPY config ./config
 COPY src ./src
 RUN mvn -B package -DskipTests \
     && rm -f target/*.original \

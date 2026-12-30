@@ -1,6 +1,7 @@
 package dev.foundry.io;
 
 import com.fasterxml.jackson.annotation.JsonRootName;
+import dev.foundry.domain.User;
 import dev.foundry.exception.FileProcessingException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,6 +27,7 @@ public class XmlUserFileCodec {
     private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
     private final XmlMapper xmlMapper;
+    private final XMLOutputFactory xmlOutputFactory = XMLOutputFactory.newFactory();
 
     public XmlUserFileCodec() {
         XMLInputFactory xmlInputFactory = XMLInputFactory.newFactory();
@@ -48,10 +50,10 @@ public class XmlUserFileCodec {
             for (XmlImportUser item : wrapper.users) {
                 rows.add(new ImportedUserRow(
                         rowNo++,
-                        trimToNull(item.username),
-                        trimToNull(item.firstName),
-                        trimToNull(item.lastName),
-                        trimToNull(item.email)
+                        User.trimToNull(item.username),
+                        User.trimToNull(item.firstName),
+                        User.trimToNull(item.lastName),
+                        User.trimToNull(item.email)
                 ));
             }
             return rows;
@@ -62,10 +64,10 @@ public class XmlUserFileCodec {
 
     public void write(OutputStream outputStream, Consumer<Consumer<ExportedUserRow>> rowStreamer) {
         XMLStreamWriter xmlWriter = null;
+        Throwable primaryFailure = null;
         try {
             OutputStream nonClosing = StreamUtils.nonClosing(outputStream);
-            XMLOutputFactory outputFactory = XMLOutputFactory.newFactory();
-            xmlWriter = outputFactory.createXMLStreamWriter(nonClosing, StandardCharsets.UTF_8.name());
+            xmlWriter = xmlOutputFactory.createXMLStreamWriter(nonClosing, StandardCharsets.UTF_8.name());
             nonClosing.write(XML_DECLARATION.getBytes(StandardCharsets.UTF_8));
             xmlWriter.writeStartElement("users");
             xmlWriter.writeCharacters("\n");
@@ -93,13 +95,22 @@ public class XmlUserFileCodec {
             xmlWriter.flush();
             nonClosing.flush();
         } catch (IOException | XMLStreamException ex) {
-            throw new FileProcessingException("errors.convert", ex);
+            primaryFailure = new FileProcessingException("errors.convert", ex);
+            throw (FileProcessingException) primaryFailure;
+        } catch (RuntimeException ex) {
+            primaryFailure = ex;
+            throw ex;
         } finally {
             if (xmlWriter != null) {
                 try {
                     xmlWriter.close();
                 } catch (XMLStreamException ex) {
-                    throw new FileProcessingException("errors.convert", ex);
+                    FileProcessingException closeEx = new FileProcessingException("errors.convert", ex);
+                    if (primaryFailure != null) {
+                        primaryFailure.addSuppressed(closeEx);
+                    } else {
+                        throw closeEx;
+                    }
                 }
             }
         }
@@ -111,14 +122,6 @@ public class XmlUserFileCodec {
             xmlWriter.writeCharacters(value);
         }
         xmlWriter.writeEndElement();
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @JsonRootName("users")

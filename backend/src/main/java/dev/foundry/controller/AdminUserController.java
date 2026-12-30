@@ -58,8 +58,7 @@ public class AdminUserController {
             @RequestParam(required = false) String email,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(defaultValue = "username,asc") String sort,
-            @RequestParam(defaultValue = "db") String mode
+            @RequestParam(defaultValue = "username,asc") String sort
     ) {
         return adminUserService.searchUsers(username, email, page, size, sort);
     }

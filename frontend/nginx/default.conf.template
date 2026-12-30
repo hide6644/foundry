@@ -49,6 +49,7 @@ server {
         proxy_read_timeout 120s;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header X-Content-Type-Options;
+        proxy_hide_header Strict-Transport-Security;
     }
 
     location /assets/ {

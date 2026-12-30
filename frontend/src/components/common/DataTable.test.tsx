@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setAppLanguage } from "../../i18n";
 import { Checkbox } from "../ui/Checkbox";
 import { DataTable, type DataTableColumnDef } from "./DataTable";
@@ -47,10 +47,6 @@ const COLUMNS: DataTableColumnDef<SampleRow>[] = [
 const SORTABLE = new Set(["name", "email"]);
 
 describe("DataTable", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
   beforeEach(async () => {
     await setAppLanguage("en");
   });

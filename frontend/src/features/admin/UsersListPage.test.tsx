@@ -1,22 +1,9 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../api/client";
-import type { AuthUser, PagedUserSummary } from "../../api/types";
-import { AppContent, createAppQueryClient } from "../../App";
+import type { PagedUserSummary } from "../../api/types";
 import { setAppLanguage } from "../../i18n";
-
-const adminUser: AuthUser = {
-  id: -1,
-  username: "administrator",
-  firstName: "admin",
-  email: "admin@foo.bar",
-  enabled: true,
-  accountLocked: false,
-  version: 0,
-  roles: ["ROLE_ADMIN"],
-};
+import { adminUserFixture, renderApp } from "../../test/renderApp";
 
 const pageData: PagedUserSummary = {
   items: [
@@ -56,7 +43,7 @@ describe("UsersListPage", () => {
     const getSpy = vi.spyOn(apiClient, "GET").mockImplementation(async (path) => {
       if (path === "/api/auth/me") {
         return {
-          data: adminUser,
+          data: adminUserFixture,
           error: undefined,
           response: new Response(null, { status: 200 }),
         } as never;
@@ -81,14 +68,7 @@ describe("UsersListPage", () => {
       response: new Response(null, { status: 200 }),
     } as never);
 
-    const client = createAppQueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/admin/master/users"]}>
-          <AppContent />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    renderApp(["/admin/master/users"]);
 
     expect(await screen.findByText("normaluser")).toBeInTheDocument();
     expect(screen.getByText("Administrator")).toBeInTheDocument();

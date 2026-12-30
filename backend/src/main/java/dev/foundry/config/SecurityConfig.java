@@ -1,11 +1,11 @@
 package dev.foundry.config;
 
-import dev.foundry.security.CsrfCookieFilter;
 import dev.foundry.security.FoundryPersistentTokenRepository;
 import dev.foundry.security.FoundryRememberMeServices;
 import dev.foundry.security.RestAccessDeniedHandler;
 import dev.foundry.security.RestAuthenticationEntryPoint;
 import dev.foundry.security.SpaCsrfTokenRequestHandler;
+import jakarta.servlet.DispatcherType;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,7 +21,6 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -102,7 +101,6 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
-                .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                 .rememberMe(remember -> remember
                         .rememberMeServices(rememberMeServices)
                         .key(key))
@@ -129,7 +127,8 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll());
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .anyRequest().denyAll());
 
         return http.build();
     }

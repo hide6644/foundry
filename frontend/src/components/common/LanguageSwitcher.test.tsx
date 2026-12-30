@@ -9,7 +9,7 @@ describe("LanguageSwitcher and i18n", () => {
     await setAppLanguage("ja");
   });
 
-  it("toggles bidirectionally between ja and en without mutating URL query params (MIG-12)", async () => {
+  it("toggles bidirectionally between ja and en without mutating URL query params", async () => {
     const initialSearch = window.location.search;
     render(<LanguageSwitcher />);
 

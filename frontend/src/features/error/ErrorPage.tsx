@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { Button } from "../../components/ui/Button";
+import { buttonVariants } from "../../components/ui/Button";
 
 interface ErrorPageProps {
   status: "403" | "404" | "500";
@@ -25,11 +25,11 @@ export function ErrorPage({ status }: ErrorPageProps) {
       <h2 className="mt-3 text-xl font-semibold text-slate-900">{title}</h2>
       <p className="mt-2 max-w-md text-sm text-slate-600">{t(`error.${status}.heading`)}</p>
       <div className="mt-6 flex items-center gap-3">
-        <Link to="/">
-          <Button variant="primary">{t("button.goHome")}</Button>
+        <Link to="/" className={buttonVariants({ variant: "primary" })}>
+          {t("button.goHome")}
         </Link>
-        <Link to="/login">
-          <Button variant="outline">{t("button.goLogin")}</Button>
+        <Link to="/login" className={buttonVariants({ variant: "outline" })}>
+          {t("button.goLogin")}
         </Link>
       </div>
     </main>

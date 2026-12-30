@@ -10,7 +10,7 @@ import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -19,7 +19,12 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { applyApiFieldErrors, PASSWORD_MIN_LENGTH } from "../../lib/validation";
+import {
+  applyApiFieldErrors,
+  confirmPasswordSchema,
+  PASSWORD_MAX_LENGTH,
+  passwordSchema,
+} from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
 interface PasswordChangeFormValues {
@@ -44,15 +49,9 @@ export function PasswordChangePage() {
           currentPassword: z
             .string()
             .min(1, t("validation.required"))
-            .max(80, t("validation.maxLength", { max: 80 })),
-          newPassword: z
-            .string()
-            .min(PASSWORD_MIN_LENGTH, t("validation.minLength", { min: PASSWORD_MIN_LENGTH }))
-            .max(80, t("validation.maxLength", { max: 80 })),
-          confirmPassword: z
-            .string()
-            .min(1, t("validation.required"))
-            .max(80, t("validation.maxLength", { max: 80 })),
+            .max(PASSWORD_MAX_LENGTH, t("validation.maxLength", { max: PASSWORD_MAX_LENGTH })),
+          newPassword: passwordSchema(t),
+          confirmPassword: confirmPasswordSchema(t),
         })
         .refine((vals) => vals.newPassword === vals.confirmPassword, {
           message: t("validation.passwordMismatch"),
@@ -170,10 +169,8 @@ export function PasswordChangePage() {
                 <Button type="button" variant="outline" onClick={() => reset()}>
                   {t("button.reset")}
                 </Button>
-                <Link to="/profile">
-                  <Button type="button" variant="ghost">
-                    {t("button.cancel")}
-                  </Button>
+                <Link to="/profile" className={buttonVariants({ variant: "ghost" })}>
+                  {t("button.cancel")}
                 </Link>
               </div>
             </form>

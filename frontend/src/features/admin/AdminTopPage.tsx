@@ -3,6 +3,7 @@ import { Activity, Database, Lock, UserCheck, UserX, Users } from "lucide-react"
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { apiClient } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
 import type { AdminSummary } from "../../api/types";
 import { AppLayout } from "../../components/layout/AppLayout";
 import {
@@ -17,7 +18,7 @@ export function AdminTopPage() {
   const { t } = useTranslation();
 
   const { data: summary } = useQuery<AdminSummary | null>({
-    queryKey: ["admin", "summary"],
+    queryKey: queryKeys.admin.summary,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/admin/summary");
       if (error || !data) {

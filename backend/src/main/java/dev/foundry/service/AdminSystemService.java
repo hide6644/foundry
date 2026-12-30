@@ -84,7 +84,7 @@ public class AdminSystemService {
         Instant now = Instant.now();
         long totalUsers = userRepository.countByDeletedAtIsNull();
         long enabledUsers = userRepository.countByEnabledTrueAndDeletedAtIsNull();
-        long disabledUsers = userRepository.countByEnabledFalseAndDeletedAtIsNull();
+        long disabledUsers = totalUsers - enabledUsers;
         long lockedUsers = userRepository.countLockedUsers(now);
         int activeUsers = activeUserTracker.getActiveUsers().size();
         return new AdminSummaryResponse(totalUsers, enabledUsers, disabledUsers, lockedUsers, activeUsers);

@@ -1,14 +1,17 @@
 package dev.foundry.security;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.EventListener;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.security.core.session.SessionDestroyedEvent;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -20,10 +23,16 @@ public class ActiveUserTracker {
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final String sessionNamespace;
 
-    public ActiveUserTracker(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
+    public ActiveUserTracker(
+            StringRedisTemplate redisTemplate,
+            ObjectMapper objectMapper,
+            @Value("${spring.session.redis.namespace:spring:session}") String sessionNamespace
+    ) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
+        this.sessionNamespace = sessionNamespace;
     }
 
     public void recordLogin(String sessionId, FoundryUserDetails user) {
@@ -48,47 +57,91 @@ public class ActiveUserTracker {
         if (sessionId == null || sessionId.isBlank()) {
             return;
         }
-        redisTemplate.opsForHash().delete(ACTIVE_USERS_KEY, sessionId);
+        try {
+            redisTemplate.opsForHash().delete(ACTIVE_USERS_KEY, sessionId);
+        } catch (Exception ex) {
+            log.warn("Failed to remove active user session {}: {}", sessionId, ex.getMessage());
+        }
     }
 
-    public void removeUser(Long userId) {
-        if (userId == null) {
+    public void removeUsers(Collection<Long> userIds) {
+        if (userIds == null || userIds.isEmpty()) {
             return;
         }
-        Map<Object, Object> entries = redisTemplate.opsForHash().entries(ACTIVE_USERS_KEY);
-        for (Map.Entry<Object, Object> mapEntry : entries.entrySet()) {
-            if (mapEntry.getValue() instanceof String json) {
-                try {
-                    ActiveUserEntry entry = objectMapper.readValue(json, ActiveUserEntry.class);
-                    if (userId.equals(entry.userId())) {
-                        redisTemplate.opsForHash().delete(ACTIVE_USERS_KEY, mapEntry.getKey());
+        Set<Long> targetIds = userIds.stream()
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (targetIds.isEmpty()) {
+            return;
+        }
+        try {
+            Map<Object, Object> entries = redisTemplate.opsForHash().entries(ACTIVE_USERS_KEY);
+            List<Object> keysToDelete = new ArrayList<>();
+            for (Map.Entry<Object, Object> mapEntry : entries.entrySet()) {
+                if (mapEntry.getValue() instanceof String json) {
+                    try {
+                        ActiveUserEntry entry = objectMapper.readValue(json, ActiveUserEntry.class);
+                        if (targetIds.contains(entry.userId())) {
+                            keysToDelete.add(mapEntry.getKey());
+                        }
+                    } catch (Exception ex) {
+                        log.warn("Failed to deserialize active user entry during removal: {}", ex.getMessage());
                     }
-                } catch (Exception ex) {
-                    log.warn("Failed to deserialize active user entry during removal: {}", ex.getMessage());
                 }
             }
+            if (!keysToDelete.isEmpty()) {
+                redisTemplate.opsForHash().delete(ACTIVE_USERS_KEY, keysToDelete.toArray());
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to remove active users {}: {}", targetIds, ex.getMessage());
         }
-    }
-
-    @EventListener
-    public void onSessionDestroyed(SessionDestroyedEvent event) {
-        removeSession(event.getId());
     }
 
     public List<ActiveUserEntry> getActiveUsers() {
-        Map<Object, Object> entries = redisTemplate.opsForHash().entries(ACTIVE_USERS_KEY);
-        Map<String, ActiveUserEntry> deduplicated = new LinkedHashMap<>();
-        for (Object value : entries.values()) {
-            if (value instanceof String json) {
+        try {
+            Map<Object, Object> entries = redisTemplate.opsForHash().entries(ACTIVE_USERS_KEY);
+            if (entries.isEmpty()) {
+                return List.of();
+            }
+            List<Object> staleKeys = new ArrayList<>();
+            Map<String, ActiveUserEntry> deduplicated = new LinkedHashMap<>();
+
+            for (Map.Entry<Object, Object> mapEntry : entries.entrySet()) {
+                Object sessionIdObj = mapEntry.getKey();
+                if (!(mapEntry.getValue() instanceof String json)) {
+                    staleKeys.add(sessionIdObj);
+                    continue;
+                }
+                ActiveUserEntry entry;
                 try {
-                    ActiveUserEntry entry = objectMapper.readValue(json, ActiveUserEntry.class);
-                    deduplicated.putIfAbsent(entry.username(), entry);
+                    entry = objectMapper.readValue(json, ActiveUserEntry.class);
                 } catch (Exception ex) {
                     log.warn("Failed to deserialize active user entry: {}", ex.getMessage());
+                    staleKeys.add(sessionIdObj);
+                    continue;
                 }
+
+                String sessionId = String.valueOf(sessionIdObj);
+                if (!sessionExists(sessionId)) {
+                    staleKeys.add(sessionIdObj);
+                    continue;
+                }
+                deduplicated.putIfAbsent(entry.username(), entry);
             }
+
+            if (!staleKeys.isEmpty()) {
+                redisTemplate.opsForHash().delete(ACTIVE_USERS_KEY, staleKeys.toArray());
+            }
+            return List.copyOf(deduplicated.values());
+        } catch (Exception ex) {
+            log.warn("Failed to read active users from Redis: {}", ex.getMessage());
+            return List.of();
         }
-        return List.copyOf(deduplicated.values());
+    }
+
+    private boolean sessionExists(String sessionId) {
+        Boolean exists = redisTemplate.hasKey(sessionNamespace + ":sessions:" + sessionId);
+        return Boolean.TRUE.equals(exists);
     }
 
     public record ActiveUserEntry(Long userId, String username, String email, Instant loginAt) {

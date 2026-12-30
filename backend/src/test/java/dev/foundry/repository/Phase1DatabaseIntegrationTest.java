@@ -183,7 +183,6 @@ class Phase1DatabaseIntegrationTest {
         assertThat(userRepository.existsByEmailIgnoreCase("ALICE_01@EXAMPLE.COM")).isTrue();
         assertThat(userRepository.existsByEmailIgnoreCaseAndIdNot("alice_01@example.com", alice.getId())).isFalse();
         assertThat(userRepository.existsByEmailIgnoreCaseAndIdNot("admin@foo.bar", alice.getId())).isTrue();
-        assertThat(userRepository.findPasswordById(alice.getId())).contains("{bcrypt}alice-hash");
 
         Page<User> escaped = userRepository.findAll(
                 UserSpecifications.withFilters("alice_", "example.com"),

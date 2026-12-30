@@ -1,12 +1,20 @@
 import { useRef, useState, type SyntheticEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ensureCsrfToken, readCookie } from "../../api/client";
-import { extractApiError, type ImportErrorItem, type UserImportResult } from "../../api/types";
+import { apiFetch } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
+import {
+  extractApiError,
+  type ImportErrorItem,
+  type ImportFileType,
+  type UserImportResult,
+} from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -19,12 +27,11 @@ import { Label } from "../../components/ui/Label";
 import { getAppLanguage } from "../../i18n";
 import { downloadText } from "../../lib/download";
 
-type ImportFileType = "XML" | "EXCEL" | "CSV";
-
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 export function UserImportPage() {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { pushMessage } = useFlashMessages();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,25 +70,12 @@ export function UserImportPage() {
 
     setUploading(true);
     try {
-      let csrfToken = readCookie("XSRF-TOKEN");
-      if (!csrfToken) {
-        csrfToken = await ensureCsrfToken();
-      }
       const formData = new FormData();
       formData.append("fileType", fileType);
       formData.append("file", selectedFile);
 
-      const headers = new Headers({
-        "Accept-Language": getAppLanguage(),
-      });
-      if (csrfToken) {
-        headers.set("X-XSRF-TOKEN", csrfToken);
-      }
-
-      const response = await fetch("/api/admin/users/import", {
+      const response = await apiFetch("/api/admin/users/import", {
         method: "POST",
-        credentials: "same-origin",
-        headers,
         body: formData,
       });
 
@@ -94,6 +88,10 @@ export function UserImportPage() {
 
       const result = body as UserImportResult;
       if (result.successCount > 0) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary }),
+        ]);
         pushMessage(
           "success",
           t("screens.adminUserImport.successCount", { count: result.successCount }),
@@ -131,10 +129,6 @@ export function UserImportPage() {
 </users>
 `;
 
-  const downloadSample = (filename: string, content: string, contentType: string) => {
-    downloadText(filename, content, contentType);
-  };
-
   return (
     <AppLayout showAdminSidebar title={t("screens.adminUserImport.title")}>
       <div className="space-y-6">
@@ -145,14 +139,7 @@ export function UserImportPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
-                >
-                  {formError}
-                </div>
-              )}
+              <ConflictAlert message={formError} />
 
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium text-slate-700">
@@ -208,7 +195,7 @@ export function UserImportPage() {
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      downloadSample("users-import-sample.csv", csvSample, "text/csv;charset=utf-8")
+                      downloadText("users-import-sample.csv", csvSample, "text/csv;charset=utf-8")
                     }
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -219,7 +206,7 @@ export function UserImportPage() {
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      downloadSample(
+                      downloadText(
                         "users-import-sample.xml",
                         xmlSample,
                         "application/xml;charset=utf-8",
@@ -262,10 +249,8 @@ export function UserImportPage() {
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   <span>{t("button.upload")}</span>
                 </Button>
-                <Link to="/admin/master/users">
-                  <Button type="button" variant="outline">
-                    {t("button.back")}
-                  </Button>
+                <Link to="/admin/master/users" className={buttonVariants({ variant: "outline" })}>
+                  {t("button.back")}
                 </Link>
               </div>
             </form>

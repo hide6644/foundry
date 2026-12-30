@@ -98,3 +98,8 @@ management:
     health:
       probes:
         enabled: true
+
+logging:
+  structured:
+    format:
+      console: ${LOG_STRUCTURED_FORMAT:}

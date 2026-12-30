@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -10,7 +10,7 @@ import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { FormField, getFormFieldAria } from "../../components/common/FormField";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
-import { applyApiFieldErrors, PASSWORD_MIN_LENGTH } from "../../lib/validation";
+import { applyApiFieldErrors, confirmPasswordSchema, passwordSchema } from "../../lib/validation";
 
 interface PasswordResetFormValues {
   newPassword: string;
@@ -38,25 +38,36 @@ export function PasswordResetPage() {
 
   const [validating, setValidating] = useState(true);
   const [formError, setFormError] = useState<string | null>(null);
+  const tRef = useRef(t);
+  const validatedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  useEffect(() => {
+    const key = `${username}\0${token}`;
+    if (validatedKeyRef.current === key) {
+      return;
+    }
+    validatedKeyRef.current = key;
+
     if (!username || !token) {
-      pushMessage("error", t("auth.passwordReset.invalidToken"));
+      pushMessage("error", tRef.current("auth.passwordReset.invalidToken"));
       navigate("/login", { replace: true });
       return;
     }
 
-    let active = true;
     apiClient
       .GET("/api/auth/password-reset/validate", {
         params: { query: { username, token } },
       })
       .then(({ data, error }) => {
-        if (!active) {
+        if (validatedKeyRef.current !== key) {
           return;
         }
         if (error || !data?.valid) {
-          const apiError = extractApiError(error, t("auth.passwordReset.invalidToken"));
+          const apiError = extractApiError(error, tRef.current("auth.passwordReset.invalidToken"));
           pushMessage("error", apiError.message);
           navigate("/login", { replace: true });
           return;
@@ -64,30 +75,20 @@ export function PasswordResetPage() {
         setValidating(false);
       })
       .catch(() => {
-        if (!active) {
+        if (validatedKeyRef.current !== key) {
           return;
         }
-        pushMessage("error", t("auth.passwordReset.invalidToken"));
+        pushMessage("error", tRef.current("auth.passwordReset.invalidToken"));
         navigate("/login", { replace: true });
       });
-
-    return () => {
-      active = false;
-    };
-  }, [navigate, pushMessage, t, token, username]);
+  }, [navigate, pushMessage, token, username]);
 
   const schema = useMemo(
     () =>
       z
         .object({
-          newPassword: z
-            .string()
-            .min(PASSWORD_MIN_LENGTH, t("validation.minLength", { min: PASSWORD_MIN_LENGTH }))
-            .max(80, t("validation.maxLength", { max: 80 })),
-          confirmPassword: z
-            .string()
-            .min(1, t("validation.required"))
-            .max(80, t("validation.maxLength", { max: 80 })),
+          newPassword: passwordSchema(t),
+          confirmPassword: confirmPasswordSchema(t),
         })
         .refine((vals) => vals.newPassword === vals.confirmPassword, {
           message: t("validation.passwordMismatch"),
@@ -202,10 +203,8 @@ export function PasswordResetPage() {
                 <Button type="submit" loading={isSubmitting}>
                   {t("button.update")}
                 </Button>
-                <Link to="/login">
-                  <Button type="button" variant="ghost">
-                    {t("button.cancel")}
-                  </Button>
+                <Link to="/login" className={buttonVariants({ variant: "ghost" })}>
+                  {t("button.cancel")}
                 </Link>
               </div>
             </form>

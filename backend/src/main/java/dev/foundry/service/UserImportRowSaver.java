@@ -10,8 +10,6 @@ import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.AuthTokenService;
 import java.security.SecureRandom;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -54,25 +52,18 @@ public class UserImportRowSaver {
                 .orElseThrow(() -> new IllegalStateException("Required role ROLE_USER not found"));
 
         String normalizedUsername = User.normalizeUsername(row.username());
-        String normalizedEmail = row.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(row.email());
 
         User user = new User(
                 normalizedUsername,
                 passwordEncoder.encode(generatePlaceholderPassword()),
                 row.firstName().trim(),
-                row.lastName() == null ? null : row.lastName().trim(),
+                User.trimToNull(row.lastName()),
                 normalizedEmail
         );
         user.setEnabled(false);
         user.setAccountLocked(false);
-        int credentialsExpiredDays = appProperties.security().credentialsExpiredDays();
-        if (credentialsExpiredDays > 0) {
-            user.setCredentialsExpiredDate(
-                    Instant.now().plus(credentialsExpiredDays, ChronoUnit.DAYS)
-            );
-        } else {
-            user.setCredentialsExpiredDate(null);
-        }
+        user.setCredentialsExpiredDate(appProperties.security().nextCredentialsExpiredDate());
         user.addRole(userRole);
         user = userRepository.saveAndFlush(user);
 

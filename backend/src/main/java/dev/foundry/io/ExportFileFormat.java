@@ -18,10 +18,6 @@ public enum ExportFileFormat {
         this.filename = filename;
     }
 
-    public String getParamValue() {
-        return paramValue;
-    }
-
     public String getContentType() {
         return contentType;
     }

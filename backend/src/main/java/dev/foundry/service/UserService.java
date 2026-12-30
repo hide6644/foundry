@@ -34,27 +34,17 @@ public class UserService {
             throw new OptimisticLockConflictException("errors.conflict");
         }
 
-        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(normalizedEmail, currentUserId)) {
-            String validationMessage = messageSource.getMessage("errors.validation", null, "Validation failed.", locale);
             String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
             throw new ApiValidationException(
-                    validationMessage,
                     List.of(new FieldErrorDetail("email", "UNIQUE_KEY", alreadyInUse))
             );
         }
 
         user.setFirstName(request.firstName().trim());
-        user.setLastName(trimToNull(request.lastName()));
+        user.setLastName(User.trimToNull(request.lastName()));
         user.setEmail(normalizedEmail);
         return userRepository.saveAndFlush(user);
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

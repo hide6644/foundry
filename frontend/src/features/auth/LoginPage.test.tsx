@@ -1,21 +1,8 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "../../api/client";
-import { AppContent, createAppQueryClient } from "../../App";
 import { setAppLanguage } from "../../i18n";
-
-function renderLogin() {
-  const client = createAppQueryClient();
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/login"]}>
-        <AppContent />
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-}
+import { renderApp } from "../../test/renderApp";
 
 describe("LoginPage", () => {
   beforeEach(async () => {
@@ -31,7 +18,7 @@ describe("LoginPage", () => {
   });
 
   it("restores remembered username cookie and focuses password input", async () => {
-    renderLogin();
+    renderApp(["/login"]);
     const usernameInput = await screen.findByLabelText("Username");
     const passwordInput = screen.getByLabelText("Password");
 
@@ -40,7 +27,7 @@ describe("LoginPage", () => {
   });
 
   it("requires username before sending password recovery request", async () => {
-    renderLogin();
+    renderApp(["/login"]);
     const usernameInput = await screen.findByLabelText("Username");
     fireEvent.change(usernameInput, { target: { value: "" } });
 

@@ -22,9 +22,6 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     @Query("select u from User u where lower(u.username) = lower(:username) and u.deletedAt is null")
     Optional<User> findByUsernameIgnoreCase(@Param("username") String username);
 
-    @Query("select u from User u where u.email = :email and u.deletedAt is null")
-    Optional<User> findByEmail(@Param("email") String email);
-
     @Query("select count(u) > 0 from User u where lower(u.username) = lower(:username) and u.deletedAt is null")
     boolean existsByUsernameIgnoreCase(@Param("username") String username);
 
@@ -34,14 +31,9 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     @Query("select count(u) > 0 from User u where lower(u.email) = lower(:email) and u.id <> :id and u.deletedAt is null")
     boolean existsByEmailIgnoreCaseAndIdNot(@Param("email") String email, @Param("id") Long id);
 
-    @Query("select u.password from User u where u.id = :id and u.deletedAt is null")
-    Optional<String> findPasswordById(@Param("id") Long id);
-
     long countByDeletedAtIsNull();
 
     long countByEnabledTrueAndDeletedAtIsNull();
-
-    long countByEnabledFalseAndDeletedAtIsNull();
 
     @Query("select count(u) from User u where u.deletedAt is null and (u.accountLocked = true or (u.lockedUntil is not null and u.lockedUntil > :now))")
     long countLockedUsers(@Param("now") Instant now);

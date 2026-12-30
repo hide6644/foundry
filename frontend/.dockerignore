@@ -2,6 +2,12 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+blob-report/
+playwright/.cache/
+.pnpm-store/
 e2e/
 .git/
+.env
+.env.*
 *.log
+.DS_Store

@@ -4,30 +4,12 @@ Spring Boot 4 + React (Vite / TypeScript) + PostgreSQL + Redis + Mailpit で構�
 
 ## 主な機能
 
-- **認証・セキュリティ**
-  - 同一オリジンセッション認証（Spring Session Data Redis、`HttpOnly; SameSite=Lax`）+ SPA CSRF 保護（`XSRF-TOKEN` / `X-XSRF-TOKEN`）
-  - Persistent Remember-Me（`persistent_logins` 永続化・トークンローテーション・ログアウト時は現在セッションの系列のみ削除）
-  - Redis カウンター + DB `locked_until` による時限アカウントロック（5回連続失敗でデフォルト15分ロック・期限経過で自動解除）
-  - パスワード・入力ポリシー（最小10文字デフォルト・弱パスワード拒否・デフォルト無期限、ユーザー名 `3〜32` 文字 `[a-zA-Z0-9._-]`、メール最大 255 文字）
-  - 仮登録メール認証（SHA-256 ハッシュ保存の URL-safe ワンタイムトークン・有効期限・単回利用）
-  - パスワード回復（ユーザー列挙防止）・トークンリセット・認証済みパスワード変更
-  - 非同期メール送信（`@Async` + `AFTER_COMMIT`、DB ロールバック時は非送信・リトライ上限付き）
-- **セルフサービス**
-  - 自己プロフィール編集（楽観ロック `409 Conflict` 対応・セッション即時同期）
-- **管理者機能 (`ROLE_ADMIN`)**
-  - 管理ダッシュボードサマリー（`GET /api/admin/summary`：総ユーザー数・有効・無効・ロック中・オンライン数）
-  - ユーザー一覧・検索（`username` / `email` 部分一致 AND）・ページング・表示件数切替（`5 / 10 / 20 / 50`）・列ヘッダーソート・行アクション（編集/削除）・確認モーダル
-  - 論理削除（`deleted_at` + 部分ユニークインデックスにより削除後の同一ユーザー名/メール再登録が可能）および `POST /api/admin/users/bulk-delete`（自己削除時はセッション・Remember-Me 即時失効）
-  - ユーザー新規登録（確認メール送信）・詳細編集・ロック解除
-  - CSV / Excel (`.xlsx`) / XML 一括インポート（4列形式・パスワード列不要・エクスポートと対称・2行目起点の部分成功・エラー一覧表示・XXE 遮断・サンプルダウンロード）
-    - 取込ユーザーは無効状態（`enabled = false`）とランダム仮ハッシュで保存し、初回パスワード設定用の招待メールを非同期送信
-  - CSV / Excel (`.xlsx`) / XML 一括エクスポート（`StreamingResponseBody` / `SXSSFWorkbook` / StAX によるストリーミング出力・検索条件引き継ぎ・パスワードハッシュ非出力）
-  - アクティブユーザー一覧（Redis 管理・重複排除）
-  - ロール選択肢の Redis キャッシュ（TTL 5分自動更新）
-- **共通**
-  - 日本語 / 英語（`ja` / `en`）双方向切替（`i18next` + `Accept-Language` ヘッダー）
-  - OpenAPI (`/v3/api-docs`) からの TypeScript 型・API クライアント自動生成
-  - `React.lazy` + `Suspense` によるルート単位コード分割 & チャンク最適化
+- **認証・セキュリティ**: 同一オリジン Redis セッション + SPA CSRF 保護、永続 Remember-Me、時限アカウントロック、パスワード/入力ポリシー、仮登録メール認証、パスワード回復/リセット/変更、非同期メール送信
+- **セルフサービス**: 自己プロフィール編集（楽観ロック対応・セッション即時同期）
+- **管理者機能（`ROLE_ADMIN`）**: 管理サマリーダッシュボード、アクティブユーザー一覧、ユーザー CRUD（検索・ソート・ページング・論理削除・一括削除・ロック解除）、CSV / Excel (`.xlsx`) / XML 一括インポート（招待メール方式）・ストリーミングエクスポート（パスワードハッシュ非出力）
+- **共通**: 日本語 / 英語（`ja` / `en`）双方向切替、OpenAPI からの TypeScript 型自動生成、ルート単位コード分割
+
+エンドポイント、ER 図、セキュリティパラメータ、ファイル入出力仕様の詳細は [docs/architecture.md](./docs/architecture.md) を参照してください。
 
 ## 技術スタック
 
@@ -42,7 +24,7 @@ Spring Boot 4 + React (Vite / TypeScript) + PostgreSQL + Redis + Mailpit で構�
 
 ```text
 foundry/
-├── .github/workflows/ci.yml   # GitHub Actions CI
+├── .github/                   # GitHub Actions CI / Security Scan / Dependabot
 ├── compose.yaml               # PostgreSQL / Redis / Mailpit（ローカル開発用）
 ├── compose.prod.yaml          # 本番相当スタック（Nginx proxy + Backend + PostgreSQL + Redis）
 ├── .env.example               # 環境変数テンプレート（ローカル用）
@@ -61,7 +43,7 @@ foundry/
 ### 前提ツール
 - Docker / Docker Compose
 - Java 25 / Maven
-- Node.js LTS / pnpm
+- Node.js 24 (LTS) / pnpm 12
 
 ### 1. インフラ起動
 
@@ -131,8 +113,8 @@ cd backend && mvn test
 # Frontend OpenAPI 型生成
 cd frontend && pnpm run generate:api
 
-# Frontend 型チェック・単体テスト・ビルド
-cd frontend && pnpm exec tsc --noEmit && pnpm test && pnpm build
+# Frontend lint・フォーマット・型チェック・単体テスト・ビルド
+cd frontend && pnpm run lint && pnpm run format:check && pnpm exec tsc --noEmit && pnpm test && pnpm build
 
 # Playwright E2E テスト（Backend・Frontend・Docker 起動状態で実行）
 cd frontend && pnpm exec playwright test
@@ -140,25 +122,38 @@ cd frontend && pnpm exec playwright test
 
 ## 環境変数
 
-`.env.example` を参照してください。本番環境向け `application.yml` にはシークレットのデフォルト値を持たせていません。
+ローカル用は `.env.example`、本番コンテナ用は `.env.prod.example` を参照してください。本番向け `application.yml` にはシークレットのデフォルト値を持たせていません。
 
-| 変数名 | 既定値（ローカル例） | 用途 |
+| 変数名 | 既定値（`local` / `prod`） | 用途 |
 | --- | --- | --- |
 | `POSTGRES_DB` | `foundry` | PostgreSQL DB 名 |
-| `POSTGRES_USER` | `foundry` | PostgreSQL ユーザー名 |
-| `POSTGRES_PASSWORD` | `foundry` | PostgreSQL パスワード |
+| `POSTGRES_USER` | `foundry`（`local` / `compose*.yaml`、`application.yml` 単体は未設定） | PostgreSQL ユーザー名 |
+| `POSTGRES_PASSWORD` | `local`: `foundry` / `prod`: **必須** | PostgreSQL パスワード |
 | `POSTGRES_PORT` | `5432` | PostgreSQL ポート |
+| `REDIS_HOST` | `localhost`（`compose.prod.yaml`: `redis`） | Redis ホスト |
 | `REDIS_PORT` | `6379` | Redis ポート |
-| `MAILPIT_SMTP_PORT` | `1025` | SMTP ポート |
-| `MAILPIT_UI_PORT` | `8025` | Mailpit Web UI ポート |
+| `SPRING_DATA_REDIS_PASSWORD` | （未設定） | Redis 認証パスワード |
+| `MAIL_HOST` | `localhost` | SMTP ホスト |
+| `MAIL_PORT` | `1025`（`MAILPIT_SMTP_PORT` 未指定時） | SMTP ポート |
+| `MAIL_USERNAME` | （未設定） | SMTP 認証ユーザー名 |
+| `MAIL_PASSWORD` | （未設定） | SMTP 認証パスワード |
+| `APP_MAIL_FROM` | `ADMIN <admin@localhost>` | 送信元メールアドレス |
+| `MAILPIT_SMTP_PORT` | `1025` | Mailpit SMTP ポート（ローカル） |
+| `MAILPIT_UI_PORT` | `8025` | Mailpit Web UI ポート（ローカル） |
 | `SERVER_PORT` | `8080` | Backend HTTP ポート |
+| `SPRING_PROFILES_ACTIVE` | `prod`（`compose.prod.yaml`） | 有効化する Spring プロファイル |
 | `SPRINGDOC_ENABLED` | `true`（`prod`: `false`） | OpenAPI (`/v3/api-docs`)・Swagger UI の有効化 |
 | `COOKIE_SECURE` | `false`（`prod`: `true`） | セッション Cookie の `Secure` 属性 |
 | `LOG_STRUCTURED_FORMAT` | （未設定、`prod`: `ecs`） | コンソール構造化ログ形式（`ecs` / `logstash` / `gelf` / 空文字で無効） |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `framework` | リバースプロキシ配下の `X-Forwarded-*` ヘッダー処理方式 |
 | `APP_PORT` | `8080` | `compose.prod.yaml` の Nginx 公開ポート |
-| `APP_FRONTEND_BASE_URL` | `http://localhost:5173`（`prod` 例: `https://app.example.com`） | メール内リンクの公開ベース URL |
-| `APP_REMEMBER_ME_KEY` | `local-dev-change-me` | Remember-Me 署名キー（本番では必須・強固な値を設定） |
+| `APP_NAME` | `Foundry` | メール件名・本文のアプリケーション表示名 |
+| `APP_FRONTEND_BASE_URL` | `http://localhost:5173`（`compose.prod.yaml`: `http://localhost:${APP_PORT:-8080}`、`prod` 例: `https://app.example.com`） | メール内リンクの公開ベース URL |
+| `APP_REMEMBER_ME_KEY` | `local`: `local-dev-change-me` / `prod`: **必須** | Remember-Me 署名キー（本番では強固な値を設定） |
+| `APP_REMEMBER_ME_VALIDITY_SECONDS` | `1209600` | Remember-Me 有効期限秒数（既定 14 日） |
+| `APP_LOGIN_FAILURE_LIMIT` | `5` | ログイン連続失敗ロック閾値 |
+| `APP_LOGIN_FAILURE_TTL` | `PT30M` | ログイン失敗カウンター保持期間（ISO-8601 Duration） |
+| `APP_TOKEN_EXPIRATION` | `PT24H` | ワンタイムトークン有効期限（ISO-8601 Duration） |
 | `APP_PASSWORD_MIN_LENGTH` | `10` | パスワード最小文字数 |
 | `APP_LOCKOUT_DURATION` | `PT15M` | 時限ロックアウト期間（ISO-8601 Duration） |
 | `APP_CREDENTIALS_EXPIRED_DAYS` | `0` | パスワード有効期限日数（`0` = 無期限） |
@@ -167,6 +162,7 @@ cd frontend && pnpm exec playwright test
 | `APP_BOOTSTRAP_ADMIN_USERNAME` | （未設定） | 本番初回管理者ユーザー名（指定時のみ作成） |
 | `APP_BOOTSTRAP_ADMIN_PASSWORD` | （未設定） | 本番初回管理者パスワード（指定時のみ作成） |
 | `APP_BOOTSTRAP_ADMIN_EMAIL` | `admin@foundry.local` | 本番初回管理者メールアドレス |
+| `JAVA_OPTS` | `-XX:MaxRAMPercentage=75.0`（`backend/Dockerfile`） | 本番コンテナ JVM オプション |
 
 ## ライセンス
 

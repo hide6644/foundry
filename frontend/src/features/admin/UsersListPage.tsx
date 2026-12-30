@@ -5,13 +5,15 @@ import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { apiClient } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
 import { extractApiError, type PagedUserSummary, type UserSummary } from "../../api/types";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { DataTable, type DataTableColumnDef } from "../../components/common/DataTable";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -27,7 +29,6 @@ import { useAuth } from "../auth/AuthProvider";
 import { ExportModal } from "./ExportModal";
 
 const FILTER_KEYS = ["username", "email"] as const;
-const ALLOWED_PAGE_SIZES = [5, 10, 20, 50] as const;
 const SORTABLE_FIELDS = ["username", "email", "enabled"] as const;
 const SORTABLE_FIELD_SET = new Set<string>(SORTABLE_FIELDS);
 
@@ -55,12 +56,12 @@ export function UsersListPage() {
     toggleSort,
     setFilters,
     resetFilters,
+    allowedPageSizes,
   } = useListQueryParams({
     filterKeys: FILTER_KEYS,
     sortableFields: SORTABLE_FIELDS,
     defaultSortField: "username",
     defaultPageSize: 10,
-    allowedPageSizes: ALLOWED_PAGE_SIZES,
   });
 
   const usernameQuery = filters.username;
@@ -68,13 +69,19 @@ export function UsersListPage() {
 
   const [usernameInput, setUsernameInput] = useState(usernameQuery);
   const [emailInput, setEmailInput] = useState(emailQuery);
+  const [prevQuery, setPrevQuery] = useState({ username: usernameQuery, email: emailQuery });
+  if (prevQuery.username !== usernameQuery || prevQuery.email !== emailQuery) {
+    setPrevQuery({ username: usernameQuery, email: emailQuery });
+    setUsernameInput(usernameQuery);
+    setEmailInput(emailQuery);
+  }
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [exportOpen, setExportOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const { data, isLoading } = useQuery<PagedUserSummary>({
-    queryKey: ["admin", "users", { usernameQuery, emailQuery, page, size, sort }],
+  const { data, isLoading, isError } = useQuery<PagedUserSummary>({
+    queryKey: queryKeys.admin.users.list({ usernameQuery, emailQuery, page, size, sort }),
     queryFn: async () => {
       const { data: result, error } = await apiClient.GET("/api/admin/users", {
         params: {
@@ -84,7 +91,6 @@ export function UsersListPage() {
             page,
             size,
             sort,
-            mode: "db",
           },
         },
       });
@@ -214,12 +220,20 @@ export function UsersListPage() {
 
     setDeleting(true);
     try {
-      const { data: result, error } = await apiClient.POST("/api/admin/users/bulk-delete", {
+      const {
+        data: result,
+        error,
+        response,
+      } = await apiClient.POST("/api/admin/users/bulk-delete", {
         body: { userIds: deleteTarget.ids },
       });
+      const status = response.status;
       if (error || !result) {
-        const apiError = extractApiError(error, t("messages.unexpectedError"));
-        pushMessage("error", apiError.message);
+        setDeleteTarget(null);
+        if (status !== 401) {
+          const apiError = extractApiError(error, t("messages.unexpectedError"));
+          pushMessage("error", apiError.message);
+        }
         return;
       }
       setDeleteTarget(null);
@@ -232,8 +246,12 @@ export function UsersListPage() {
         return;
       }
       pushMessage("success", t("screens.adminUsers.deleted", { count: result.deletedCount }));
-      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary }),
+      ]);
     } catch {
+      setDeleteTarget(null);
       pushMessage("error", t("messages.unexpectedError"));
     } finally {
       setDeleting(false);
@@ -252,17 +270,16 @@ export function UsersListPage() {
               <CardDescription>{t("screens.adminUsers.description")}</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link to="/admin/master/users/new">
-                <Button type="button" size="sm">
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("button.add")}</span>
-                </Button>
+              <Link to="/admin/master/users/new" className={buttonVariants({ size: "sm" })}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t("button.add")}</span>
               </Link>
-              <Link to="/admin/master/users/import">
-                <Button type="button" variant="outline" size="sm">
-                  <Upload className="h-4 w-4" aria-hidden="true" />
-                  <span>{t("button.upload")}</span>
-                </Button>
+              <Link
+                to="/admin/master/users/import"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>{t("button.upload")}</span>
               </Link>
               <Button
                 type="button"
@@ -274,10 +291,8 @@ export function UsersListPage() {
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>{t("button.download")}</span>
               </Button>
-              <Link to="/admin/master">
-                <Button type="button" variant="ghost" size="sm">
-                  {t("button.back")}
-                </Button>
+              <Link to="/admin/master" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+                {t("button.back")}
               </Link>
             </div>
           </CardHeader>
@@ -343,6 +358,8 @@ export function UsersListPage() {
               </div>
             )}
 
+            {isError && <ConflictAlert message={t("messages.unexpectedError")} />}
+
             <DataTable<UserSummary>
               data={items}
               columns={columns}
@@ -367,7 +384,7 @@ export function UsersListPage() {
                   setRowSelection({});
                   setPage(nextPage);
                 },
-                allowedPageSizes: ALLOWED_PAGE_SIZES,
+                allowedPageSizes,
                 onSizeChange: (nextSize) => {
                   setRowSelection({});
                   setSize(nextSize);

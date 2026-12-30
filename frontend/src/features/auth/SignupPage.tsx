@@ -9,8 +9,9 @@ import { extractApiError } from "../../api/types";
 import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { FormField, getFormFieldAria } from "../../components/common/FormField";
+import { LocalizedNameFields } from "../../components/common/LocalizedNameFields";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -21,11 +22,12 @@ import {
 import { Input } from "../../components/ui/Input";
 import {
   applyApiFieldErrors,
-  EMAIL_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  USERNAME_MAX_LENGTH,
-  USERNAME_MIN_LENGTH,
-  USERNAME_REGEX,
+  confirmPasswordSchema,
+  emailSchema,
+  firstNameSchema,
+  lastNameSchema,
+  passwordSchema,
+  usernameSchema,
 } from "../../lib/validation";
 
 interface SignupFormValues {
@@ -47,46 +49,21 @@ const SIGNUP_FIELDS = [
 ] as const;
 
 export function SignupPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { pushMessage } = useFlashMessages();
   const [formError, setFormError] = useState<string | null>(null);
-  const isJapanese = i18n.language === "ja";
 
   const schema = useMemo(
     () =>
       z
         .object({
-          username: z
-            .string()
-            .trim()
-            .min(USERNAME_MIN_LENGTH, t("validation.minLength", { min: USERNAME_MIN_LENGTH }))
-            .max(USERNAME_MAX_LENGTH, t("validation.maxLength", { max: USERNAME_MAX_LENGTH }))
-            .regex(USERNAME_REGEX, t("validation.usernameFormat")),
-          password: z
-            .string()
-            .min(PASSWORD_MIN_LENGTH, t("validation.minLength", { min: PASSWORD_MIN_LENGTH }))
-            .max(80, t("validation.maxLength", { max: 80 })),
-          confirmPassword: z
-            .string()
-            .min(1, t("validation.required"))
-            .max(80, t("validation.maxLength", { max: 80 })),
-          firstName: z
-            .string()
-            .trim()
-            .min(1, t("validation.required"))
-            .max(64, t("validation.maxLength", { max: 64 })),
-          lastName: z
-            .string()
-            .trim()
-            .max(64, t("validation.maxLength", { max: 64 }))
-            .optional(),
-          email: z
-            .string()
-            .trim()
-            .min(1, t("validation.required"))
-            .email(t("validation.email"))
-            .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
+          username: usernameSchema(t),
+          password: passwordSchema(t),
+          confirmPassword: confirmPasswordSchema(t),
+          firstName: firstNameSchema(t),
+          lastName: lastNameSchema(t),
+          email: emailSchema(t),
         })
         .refine((vals) => vals.password === vals.confirmPassword, {
           message: t("validation.passwordMismatch"),
@@ -140,35 +117,6 @@ export function SignupPage() {
       setFormError(t("messages.unexpectedError"));
     }
   };
-
-  const firstNameField = (
-    <FormField
-      htmlFor="signup-first-name"
-      label={t("user.firstName")}
-      required
-      error={errors.firstName?.message}
-    >
-      <Input
-        id="signup-first-name"
-        {...getFormFieldAria("signup-first-name", errors.firstName?.message)}
-        {...register("firstName")}
-      />
-    </FormField>
-  );
-
-  const lastNameField = (
-    <FormField
-      htmlFor="signup-last-name"
-      label={t("user.lastName")}
-      error={errors.lastName?.message}
-    >
-      <Input
-        id="signup-last-name"
-        {...getFormFieldAria("signup-last-name", errors.lastName?.message)}
-        {...register("lastName")}
-      />
-    </FormField>
-  );
 
   return (
     <AppLayout title={t("auth.signup.title")}>
@@ -230,19 +178,7 @@ export function SignupPage() {
                 </FormField>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {isJapanese ? (
-                  <>
-                    {lastNameField}
-                    {firstNameField}
-                  </>
-                ) : (
-                  <>
-                    {firstNameField}
-                    {lastNameField}
-                  </>
-                )}
-              </div>
+              <LocalizedNameFields idPrefix="signup" register={register} errors={errors} />
 
               <FormField
                 htmlFor="signup-email"
@@ -265,10 +201,8 @@ export function SignupPage() {
                 <Button type="button" variant="outline" onClick={() => reset()}>
                   {t("button.reset")}
                 </Button>
-                <Link to="/login">
-                  <Button type="button" variant="ghost">
-                    {t("button.cancel")}
-                  </Button>
+                <Link to="/login" className={buttonVariants({ variant: "ghost" })}>
+                  {t("button.cancel")}
                 </Link>
               </div>
             </form>

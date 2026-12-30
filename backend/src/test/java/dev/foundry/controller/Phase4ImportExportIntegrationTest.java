@@ -10,29 +10,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.util.GreenMail;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import com.opencsv.CSVReader;
 import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.support.GreenMailTestSupport;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
 import jakarta.mail.internet.MimeMessage;
-import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,39 +38,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestContainerConfig.class)
+@Import({PostgresTestContainerConfig.class, GreenMailTestSupport.class})
 @ActiveProfiles("test")
 class Phase4ImportExportIntegrationTest {
 
-    private static final GreenMail greenMail = new GreenMail(ServerSetupTest.SMTP.dynamicPort())
-            .withConfiguration(GreenMailConfiguration.aConfig().withDisabledAuthentication());
-
-    static {
-        greenMail.start();
-    }
-
-    @AfterAll
-    static void stopMailServer() {
-        greenMail.stop();
-    }
-
-    @DynamicPropertySource
-    static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.mail.host", () -> "127.0.0.1");
-        registry.add("spring.mail.port", () -> greenMail.getSmtp().getPort());
-    }
+    private static final GreenMail greenMail = GreenMailTestSupport.greenMail();
 
     @Autowired
     private MockMvc mockMvc;
@@ -97,7 +72,7 @@ class Phase4ImportExportIntegrationTest {
 
     @Test
     void regularUserCannotImportOrExport() throws Exception {
-        SessionClient user = login("normaluser", "normaluser");
+        MockMvcSessionClient user = login("normaluser", "normaluser");
         MockMultipartFile csvFile = new MockMultipartFile(
                 "file", "users.csv", "text/csv",
                 "username,firstName,lastName,email\n".getBytes(StandardCharsets.UTF_8)
@@ -116,7 +91,7 @@ class Phase4ImportExportIntegrationTest {
 
     @Test
     void rejectsInvalidFilesFormatOversizeAndXxeXml() throws Exception {
-        SessionClient admin = login("administrator", "administrator");
+        MockMvcSessionClient admin = login("administrator", "administrator");
 
         MockMultipartFile emptyFile = new MockMultipartFile("file", "empty.csv", "text/csv", new byte[0]);
         mockMvc.perform(admin.applyWithCsrf(multipart("/api/admin/users/import")
@@ -169,7 +144,7 @@ class Phase4ImportExportIntegrationTest {
 
     @Test
     void csvExcelAndXmlImportsSupportPartialSuccessAndLocalizedErrors() throws Exception {
-        SessionClient admin = login("administrator", "administrator");
+        MockMvcSessionClient admin = login("administrator", "administrator");
 
         // 1. CSV import: row 2 valid, row 3 invalid (short username + bad email), row 4 duplicate username in batch
         String csv = """
@@ -254,7 +229,7 @@ class Phase4ImportExportIntegrationTest {
 
     @Test
     void exportsExcludePasswordsAndUseCorrectedJapaneseHeaders() throws Exception {
-        SessionClient admin = login("administrator", "administrator");
+        MockMvcSessionClient admin = login("administrator", "administrator");
 
         // Ensure known user with distinct firstName / lastName exists
         String seedCsv = """
@@ -266,7 +241,7 @@ class Phase4ImportExportIntegrationTest {
                         .param("fileType", "CSV")))
                 .andExpect(status().isOk());
 
-        // Japanese CSV export (MIG-05 & MIG-08)
+        // Japanese CSV export (header order & password excluded)
         MvcResult csvResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "csv")
                         .header("Accept-Language", "ja"))
@@ -291,7 +266,7 @@ class Phase4ImportExportIntegrationTest {
             );
         }
 
-        // Japanese Excel export (MIG-05 & MIG-08)
+        // Japanese Excel export (header order & password excluded)
         MvcResult xlsxResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "xlsx")
                         .header("Accept-Language", "ja"))
@@ -331,7 +306,7 @@ class Phase4ImportExportIntegrationTest {
             assertThat(found).isTrue();
         }
 
-        // XML export (MIG-08)
+        // XML export (password excluded)
         MvcResult xmlResult = mockMvc.perform(admin.apply(get("/api/admin/users/export"))
                         .param("format", "xml"))
                 .andExpect(request().asyncStarted())
@@ -357,13 +332,8 @@ class Phase4ImportExportIntegrationTest {
 
     @Test
     void japaneseSignupEmailRendersLocalizedSubjectAndBody() throws Exception {
-        SessionClient client = new SessionClient();
-        MockHttpServletResponse csrfResponse = mockMvc.perform(client.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(csrfResponse);
-        client.csrf = client.cookies.get("XSRF-TOKEN").getValue();
+        MockMvcSessionClient client = new MockMvcSessionClient();
+        client.fetchCsrf(mockMvc);
 
         mockMvc.perform(client.applyWithCsrf(post("/api/auth/signup"))
                         .header("Accept-Language", "ja")
@@ -415,61 +385,7 @@ class Phase4ImportExportIntegrationTest {
         }
     }
 
-    private SessionClient login(String username, String password) throws Exception {
-        SessionClient client = new SessionClient();
-        MockHttpServletResponse csrfResponse = mockMvc.perform(client.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(csrfResponse);
-        Cookie xsrf = client.cookies.get("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
-        client.csrf = xsrf.getValue();
-
-        MockHttpServletResponse loginResponse = mockMvc.perform(client.applyWithCsrf(post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"rememberMe\":false}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(loginResponse);
-        return client;
-    }
-
-    private static final class SessionClient {
-        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
-        private String csrf;
-
-        void update(MockHttpServletResponse response) {
-            Cookie[] responseCookies = response.getCookies();
-            if (responseCookies == null) {
-                return;
-            }
-            for (Cookie cookie : responseCookies) {
-                if (cookie.getMaxAge() == 0) {
-                    cookies.remove(cookie.getName());
-                } else {
-                    cookies.put(cookie.getName(), cookie);
-                }
-            }
-        }
-
-        MockHttpServletRequestBuilder apply(MockHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder;
-        }
-
-        MockHttpServletRequestBuilder applyWithCsrf(MockHttpServletRequestBuilder builder) {
-            return apply(builder).header("X-XSRF-TOKEN", csrf);
-        }
-
-        MockMultipartHttpServletRequestBuilder applyWithCsrf(MockMultipartHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder.header("X-XSRF-TOKEN", csrf);
-        }
+    private MockMvcSessionClient login(String username, String password) throws Exception {
+        return MockMvcSessionClient.login(mockMvc, username, password);
     }
 }

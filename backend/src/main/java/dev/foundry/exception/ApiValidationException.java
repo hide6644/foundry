@@ -7,6 +7,10 @@ public class ApiValidationException extends RuntimeException {
 
     private final List<FieldErrorDetail> fieldErrors;
 
+    public ApiValidationException(List<FieldErrorDetail> fieldErrors) {
+        this(null, fieldErrors);
+    }
+
     public ApiValidationException(String message, List<FieldErrorDetail> fieldErrors) {
         super(message);
         this.fieldErrors = List.copyOf(fieldErrors);

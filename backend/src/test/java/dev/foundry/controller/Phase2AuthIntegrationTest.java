@@ -7,27 +7,23 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.util.GreenMail;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
 import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.support.GreenMailTestSupport;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
 import jakarta.mail.internet.MimeMessage;
-import jakarta.servlet.http.Cookie;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,36 +35,17 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestContainerConfig.class)
+@Import({PostgresTestContainerConfig.class, GreenMailTestSupport.class})
 @ActiveProfiles("test")
 class Phase2AuthIntegrationTest {
 
     private static final Pattern TOKEN_PATTERN = Pattern.compile("token=([^\\s&]+)");
 
-    private static final GreenMail greenMail = new GreenMail(ServerSetupTest.SMTP.dynamicPort())
-            .withConfiguration(GreenMailConfiguration.aConfig().withDisabledAuthentication());
-
-    static {
-        greenMail.start();
-    }
-
-    @AfterAll
-    static void stopMailServer() {
-        greenMail.stop();
-    }
-
-    @DynamicPropertySource
-    static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.mail.host", () -> "127.0.0.1");
-        registry.add("spring.mail.port", () -> greenMail.getSmtp().getPort());
-    }
+    private static final GreenMail greenMail = GreenMailTestSupport.greenMail();
 
     @Autowired
     private MockMvc mockMvc;
@@ -117,10 +94,10 @@ class Phase2AuthIntegrationTest {
 
     @Test
     void loginPersistsSessionInRedisTracksActiveUserSupportsRememberMeAndLogout() throws Exception {
-        CookieJar jar = new CookieJar();
-        String csrf = fetchCsrf(jar);
+        MockMvcSessionClient jar = new MockMvcSessionClient();
+        jar.fetchCsrf(mockMvc);
 
-        MockHttpServletResponse loginResponse = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        MockHttpServletResponse loginResponse = mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"administrator\",\"password\":\"administrator\",\"rememberMe\":true}"))
                 .andExpect(status().isOk())
@@ -130,7 +107,7 @@ class Phase2AuthIntegrationTest {
                 .getResponse();
         jar.update(loginResponse);
 
-        assertThat(jar.get("REMEMBER_ME")).isNotNull();
+        assertThat(jar.getCookie("REMEMBER_ME")).isNotNull();
         assertThat(activeUserTracker.getActiveUsers())
                 .extracting(ActiveUserTracker.ActiveUserEntry::username)
                 .contains("administrator");
@@ -140,7 +117,7 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.username").value("administrator"))
                 .andExpect(jsonPath("$.email").value("admin@foo.bar"));
 
-        MockHttpServletResponse logoutResponse = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/logout")))
+        MockHttpServletResponse logoutResponse = mockMvc.perform(jar.applyWithCsrf(post("/api/auth/logout")))
                 .andExpect(status().isNoContent())
                 .andReturn()
                 .getResponse();
@@ -162,34 +139,34 @@ class Phase2AuthIntegrationTest {
         createUser("accexpusr", "Pass1234!", true, false, Instant.now().minus(1, ChronoUnit.DAYS), null);
         createUser("credexpusr", "Pass1234!", true, false, null, Instant.now().minus(1, ChronoUnit.DAYS));
 
-        CookieJar jar = new CookieJar();
-        String csrf = fetchCsrf(jar);
+        MockMvcSessionClient jar = new MockMvcSessionClient();
+        jar.fetchCsrf(mockMvc);
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"disabledusr\",\"password\":\"Pass1234!\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_DISABLED"));
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"lockedusr\",\"password\":\"Pass1234!\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"accexpusr\",\"password\":\"Pass1234!\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_EXPIRED"));
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"credexpusr\",\"password\":\"Pass1234!\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("CREDENTIALS_EXPIRED"));
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"administrator\",\"password\":\"wrong-pass\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
@@ -202,27 +179,27 @@ class Phase2AuthIntegrationTest {
 
         // 4 failures in separate sessions, then a success should clear the counter
         for (int i = 0; i < 4; i++) {
-            CookieJar jar = new CookieJar();
-            String csrf = fetchCsrf(jar);
-            mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+            MockMvcSessionClient jar = new MockMvcSessionClient();
+            jar.fetchCsrf(mockMvc);
+            mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"locktestusr\",\"password\":\"wrongpass\",\"rememberMe\":false}"))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
         }
 
-        CookieJar successJar = new CookieJar();
-        String successCsrf = fetchCsrf(successJar);
-        mockMvc.perform(applyCsrf(successJar, successCsrf, post("/api/auth/login"))
+        MockMvcSessionClient successJar = new MockMvcSessionClient();
+        successJar.fetchCsrf(mockMvc);
+        mockMvc.perform(successJar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"locktestusr\",\"password\":\"ValidPass123\",\"rememberMe\":false}"))
                 .andExpect(status().isOk());
 
         // Now 5 consecutive failures across fresh sessions must lock the account
         for (int i = 0; i < 5; i++) {
-            CookieJar jar = new CookieJar();
-            String csrf = fetchCsrf(jar);
-            mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+            MockMvcSessionClient jar = new MockMvcSessionClient();
+            jar.fetchCsrf(mockMvc);
+            mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"username\":\"locktestusr\",\"password\":\"wrongpass\",\"rememberMe\":false}"))
                     .andExpect(status().isUnauthorized())
@@ -235,22 +212,22 @@ class Phase2AuthIntegrationTest {
                     assertThat(locked.getLockedUntil()).isAfter(Instant.now());
                 });
 
-        CookieJar afterLockJar = new CookieJar();
-        String afterLockCsrf = fetchCsrf(afterLockJar);
-        mockMvc.perform(applyCsrf(afterLockJar, afterLockCsrf, post("/api/auth/login"))
+        MockMvcSessionClient afterLockJar = new MockMvcSessionClient();
+        afterLockJar.fetchCsrf(mockMvc);
+        mockMvc.perform(afterLockJar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"locktestusr\",\"password\":\"ValidPass123\",\"rememberMe\":false}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_LOCKED"));
 
-        // REF-03: Once locked_until expires, user can log in again without admin unlock
+        // Once locked_until expires, user can log in again without admin unlock
         User lockedUser = userRepository.findByUsername("locktestusr").orElseThrow();
         lockedUser.setLockedUntil(Instant.now().minusSeconds(1));
         userRepository.saveAndFlush(lockedUser);
 
-        CookieJar recoveredJar = new CookieJar();
-        String recoveredCsrf = fetchCsrf(recoveredJar);
-        mockMvc.perform(applyCsrf(recoveredJar, recoveredCsrf, post("/api/auth/login"))
+        MockMvcSessionClient recoveredJar = new MockMvcSessionClient();
+        recoveredJar.fetchCsrf(mockMvc);
+        mockMvc.perform(recoveredJar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"locktestusr\",\"password\":\"ValidPass123\",\"rememberMe\":false}"))
                 .andExpect(status().isOk())
@@ -264,11 +241,11 @@ class Phase2AuthIntegrationTest {
 
     @Test
     void signupVerifyAutoLogsInRejectsEmptyTokenAndPreventsReuse() throws Exception {
-        CookieJar jar = new CookieJar();
-        String csrf = fetchCsrf(jar);
+        MockMvcSessionClient jar = new MockMvcSessionClient();
+        jar.fetchCsrf(mockMvc);
 
         // Duplicate username / email rejected
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -283,8 +260,8 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors.length()").value(2));
 
-        // REF-02 & REF-04: Weak password and disallowed username symbols rejected
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+        // Weak password and disallowed username symbols rejected
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -299,8 +276,8 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors[*].field", org.hamcrest.Matchers.hasItems("username", "password")));
 
-        // Valid signup creates disabled user with no default credentials expiry (REF-01) and sends email
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+        // Valid signup creates disabled user with no default credentials expiry and sends email
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -320,10 +297,10 @@ class Phase2AuthIntegrationTest {
         assertThat(saved.getCredentialsExpiredDate()).isNull();
         assertThat(saved.getRoles()).extracting(Role::getName).containsExactly(Role.USER);
 
-        // REF-04: 32-character username is accepted
+        // 32-character username is accepted
         String maxLenUsername = "valid_user.name-1234567890123456";
         assertThat(maxLenUsername).hasSize(32);
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -355,19 +332,19 @@ class Phase2AuthIntegrationTest {
         String token = extractToken(body);
         assertThat(token).matches("^[A-Za-z0-9_-]{43}$");
 
-        // MIG-01: Empty / blank token MUST be rejected
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup/verify"))
+        // Empty / blank token MUST be rejected
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup/verify"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"newsignup1\",\"token\":\"\"}"))
                 .andExpect(status().isBadRequest());
 
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup/verify"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup/verify"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"newsignup1\",\"token\":\"   \"}"))
                 .andExpect(status().isBadRequest());
 
         // Valid verification activates account and establishes authenticated session
-        MockHttpServletResponse verifyResponse = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup/verify"))
+        MockHttpServletResponse verifyResponse = mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup/verify"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"newsignup1\",\"token\":\"" + token + "\"}"))
                 .andExpect(status().isOk())
@@ -382,7 +359,7 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.username").value("newsignup1"));
 
         // Reuse of same token MUST fail
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/signup/verify"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/signup/verify"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"newsignup1\",\"token\":\"" + token + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -391,12 +368,12 @@ class Phase2AuthIntegrationTest {
 
     @Test
     void passwordRecoveryAndResetPreventEnumerationEnforceSingleUseAndSendEmails() throws Exception {
-        createUser("resetuser1", "OldPass123", true, false, null, null);
-        CookieJar jar = new CookieJar();
-        String csrf = fetchCsrf(jar);
+        createUser("resetuser1", "OldPass123", true, false, null, Instant.now().minus(1, ChronoUnit.DAYS));
+        MockMvcSessionClient jar = new MockMvcSessionClient();
+        jar.fetchCsrf(mockMvc);
 
         // Non-existent user returns 202 with identical response and sends no email
-        MockHttpServletResponse unknownRes = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/password-recovery"))
+        MockHttpServletResponse unknownRes = mockMvc.perform(jar.applyWithCsrf(post("/api/auth/password-recovery"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"nonexistent\"}"))
                 .andExpect(status().isAccepted())
@@ -405,7 +382,7 @@ class Phase2AuthIntegrationTest {
         assertThat(greenMail.waitForIncomingEmail(200, 1)).isFalse();
         assertThat(greenMail.getReceivedMessages()).isEmpty();
 
-        MockHttpServletResponse knownRes = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/password-recovery"))
+        MockHttpServletResponse knownRes = mockMvc.perform(jar.applyWithCsrf(post("/api/auth/password-recovery"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"resetuser1\"}"))
                 .andExpect(status().isAccepted())
@@ -431,8 +408,8 @@ class Phase2AuthIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
 
-        // MIG-03: PasswordResetRequest works without currentPassword
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/password-reset"))
+        // PasswordResetRequest works without currentPassword and clears expired credentialsExpiredDate
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/password-reset"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -444,11 +421,15 @@ class Phase2AuthIntegrationTest {
                                 """.formatted(token)))
                 .andExpect(status().isOk());
 
+        assertThat(userRepository.findByUsername("resetuser1")).get()
+                .extracting(User::getCredentialsExpiredDate)
+                .isNull();
+
         assertThat(greenMail.waitForIncomingEmail(5000, 2)).isTrue();
         assertThat(greenMail.getReceivedMessages()).hasSize(2);
 
         // Token cannot be reused
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/password-reset"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/password-reset"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -462,7 +443,7 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
 
         // New password works for login
-        mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
+        mockMvc.perform(jar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"resetuser1\",\"password\":\"NewStrongPassword456!\",\"rememberMe\":false}"))
                 .andExpect(status().isOk())
@@ -472,19 +453,10 @@ class Phase2AuthIntegrationTest {
     @Test
     void authenticatedPasswordChangeValidatesCurrentPasswordLocalizesErrorsAndAuditsUser() throws Exception {
         createUser("chgpassusr", "InitialPass1", true, false, null, null);
-        CookieJar jar = new CookieJar();
-        String csrf = fetchCsrf(jar);
-
-        MockHttpServletResponse loginRes = mockMvc.perform(applyCsrf(jar, csrf, post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"chgpassusr\",\"password\":\"InitialPass1\",\"rememberMe\":false}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        jar.update(loginRes);
+        MockMvcSessionClient jar = MockMvcSessionClient.login(mockMvc, "chgpassusr", "InitialPass1");
 
         // Wrong current password rejected
-        mockMvc.perform(applyCsrf(jar, csrf, put("/api/me/password"))
+        mockMvc.perform(jar.applyWithCsrf(put("/api/me/password"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -496,8 +468,8 @@ class Phase2AuthIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
 
-        // Confirm password mismatch localized in Japanese (MIG-04 fixed)
-        mockMvc.perform(applyCsrf(jar, csrf, put("/api/me/password"))
+        // Confirm password mismatch localized in Japanese
+        mockMvc.perform(jar.applyWithCsrf(put("/api/me/password"))
                         .header("Accept-Language", "ja")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -512,7 +484,7 @@ class Phase2AuthIntegrationTest {
                 .andExpect(jsonPath("$.fieldErrors[0].message").value("パスワードと同じ文字を入力してください。"));
 
         // Valid password change sends no email and records auditor as logged-in username
-        mockMvc.perform(applyCsrf(jar, csrf, put("/api/me/password"))
+        mockMvc.perform(jar.applyWithCsrf(put("/api/me/password"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -528,10 +500,15 @@ class Phase2AuthIntegrationTest {
         User updated = userRepository.findByUsername("chgpassusr").orElseThrow();
         assertThat(updated.getUpdateUser()).isEqualTo("chgpassusr");
 
+        // Unknown API endpoint returns 404 NOT_FOUND instead of 500 INTERNAL_ERROR
+        mockMvc.perform(jar.apply(get("/api/non-existent-endpoint")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
         // Verify login succeeds with new password
-        CookieJar reloginJar = new CookieJar();
-        String reloginCsrf = fetchCsrf(reloginJar);
-        mockMvc.perform(applyCsrf(reloginJar, reloginCsrf, post("/api/auth/login"))
+        MockMvcSessionClient reloginJar = new MockMvcSessionClient();
+        reloginJar.fetchCsrf(mockMvc);
+        mockMvc.perform(reloginJar.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"chgpassusr\",\"password\":\"UpdatedStrongPass2!\",\"rememberMe\":false}"))
                 .andExpect(status().isOk());
@@ -557,53 +534,9 @@ class Phase2AuthIntegrationTest {
         });
     }
 
-    private String fetchCsrf(CookieJar jar) throws Exception {
-        MockHttpServletResponse response = mockMvc.perform(jar.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        jar.update(response);
-        Cookie xsrf = jar.get("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
-        return xsrf.getValue();
-    }
-
-    private MockHttpServletRequestBuilder applyCsrf(CookieJar jar, String csrf, MockHttpServletRequestBuilder builder) {
-        return jar.apply(builder).header("X-XSRF-TOKEN", csrf);
-    }
-
     private String extractToken(String mailBody) {
         Matcher matcher = TOKEN_PATTERN.matcher(mailBody);
         assertThat(matcher.find()).as("Expected token query param in mail body: %s", mailBody).isTrue();
         return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
-    }
-
-    private static final class CookieJar {
-        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
-
-        void update(MockHttpServletResponse response) {
-            Cookie[] responseCookies = response.getCookies();
-            if (responseCookies == null) {
-                return;
-            }
-            for (Cookie cookie : responseCookies) {
-                if (cookie.getMaxAge() == 0) {
-                    cookies.remove(cookie.getName());
-                } else {
-                    cookies.put(cookie.getName(), cookie);
-                }
-            }
-        }
-
-        Cookie get(String name) {
-            return cookies.get(name);
-        }
-
-        MockHttpServletRequestBuilder apply(MockHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder;
-        }
     }
 }

@@ -31,7 +31,7 @@ class UserDomainTest {
         assertThat(user.isAccountNonExpired(now)).isTrue();
         assertThat(user.isCredentialsNonExpired(now)).isTrue();
 
-        // Timed lockout (REF-03)
+        // Timed lockout
         user.setAccountLocked(false);
         user.setLockedUntil(now.plus(15, ChronoUnit.MINUTES));
         assertThat(user.isAccountNonLocked(now)).isFalse();

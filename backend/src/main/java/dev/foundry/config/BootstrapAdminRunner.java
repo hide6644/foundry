@@ -4,7 +4,6 @@ import dev.foundry.domain.Role;
 import dev.foundry.domain.User;
 import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
-import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -53,7 +52,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 
         String email = isBlank(bootstrap.adminEmail())
                 ? "admin@foundry.local"
-                : bootstrap.adminEmail().trim().toLowerCase(Locale.ROOT);
+                : User.normalizeEmail(bootstrap.adminEmail());
         if (userRepository.existsByEmailIgnoreCase(email)) {
             log.warn("Bootstrap admin skipped because email already exists: {}", email);
             return;

@@ -21,9 +21,9 @@ public record AdminUserCreateRequest(
         @Schema(description = "Username (3-32 characters: letters, digits, ., _, -)", requiredMode = Schema.RequiredMode.REQUIRED)
         String username,
         @NotBlank
-        @Size(min = 10, max = 80)
+        @Size(max = 80)
         @StrongPassword
-        @Schema(description = "Password (10-80 characters, not commonly weak)", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "Password (up to 80 characters, meeting minimum length and strength policy)", requiredMode = Schema.RequiredMode.REQUIRED)
         String password,
         @NotBlank
         @Size(max = 80)

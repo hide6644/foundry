@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setAppLanguage } from "../i18n";
-import { apiClient, readCookie, setUnauthorizedHandler } from "./client";
+import { getCookie } from "../lib/cookies";
+import { apiClient, apiFetch, setUnauthorizedHandler } from "./client";
 
 describe("apiClient middleware", () => {
   beforeEach(async () => {
@@ -11,7 +12,7 @@ describe("apiClient middleware", () => {
   });
 
   it("reads cookie and attaches Accept-Language and X-XSRF-TOKEN headers", async () => {
-    expect(readCookie("XSRF-TOKEN")).toBe("test-xsrf-123");
+    expect(getCookie("XSRF-TOKEN")).toBe("test-xsrf-123");
 
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ message: "ok" }), {
@@ -46,5 +47,8 @@ describe("apiClient middleware", () => {
     handler.mockClear();
     await apiClient.GET("/api/auth/me");
     expect(handler).not.toHaveBeenCalled();
+
+    await apiFetch("/api/admin/users/export?format=csv");
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 });

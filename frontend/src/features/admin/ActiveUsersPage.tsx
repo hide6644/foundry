@@ -3,10 +3,12 @@ import { Mail, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { apiClient } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
 import type { ActiveUsersData } from "../../api/types";
+import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { AppLayout } from "../../components/layout/AppLayout";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -18,8 +20,8 @@ import {
 export function ActiveUsersPage() {
   const { t } = useTranslation();
 
-  const { data, isLoading, isFetching, refetch } = useQuery<ActiveUsersData>({
-    queryKey: ["admin", "active-users"],
+  const { data, isLoading, isError, isFetching, refetch } = useQuery<ActiveUsersData>({
+    queryKey: queryKeys.admin.activeUsers,
     queryFn: async () => {
       const { data: result, error } = await apiClient.GET("/api/admin/active-users");
       if (error || !result) {
@@ -60,7 +62,9 @@ export function ActiveUsersPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {isLoading ? (
+          {isError ? (
+            <ConflictAlert message={t("messages.unexpectedError")} />
+          ) : isLoading ? (
             <p className="text-sm text-slate-500">{t("app.loading")}</p>
           ) : users.length === 0 ? (
             <p className="text-sm text-slate-500">{t("screens.activeUsers.empty")}</p>
@@ -100,10 +104,8 @@ export function ActiveUsersPage() {
           )}
 
           <div>
-            <Link to="/admin">
-              <Button variant="outline" size="sm">
-                {t("button.back")}
-              </Button>
+            <Link to="/admin" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              {t("button.back")}
             </Link>
           </div>
         </CardContent>

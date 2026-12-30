@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { useTranslation } from "react-i18next";
 import { Route, Routes } from "react-router";
 import { LoginPage } from "../features/auth/LoginPage";
 import { AdminRoute, GuestRoute, ProtectedRoute } from "../features/auth/RouteGuards";
@@ -42,9 +43,10 @@ const UserImportPage = lazy(() =>
 );
 
 function RouteLoadingFallback() {
+  const { t } = useTranslation();
   return (
     <div className="flex min-h-[40vh] items-center justify-center p-8 text-sm text-slate-500">
-      Loading...
+      {t("app.loading")}
     </div>
   );
 }
@@ -76,8 +78,8 @@ export function AppRoutes() {
           <Route path="/admin/active-users" element={<ActiveUsersPage />} />
           <Route path="/admin/master" element={<AdminMasterTopPage />} />
           <Route path="/admin/master/users" element={<UsersListPage />} />
-          <Route path="/admin/master/users/new" element={<UserFormPage />} />
-          <Route path="/admin/master/users/:id" element={<UserFormPage />} />
+          <Route path="/admin/master/users/new" element={<UserFormPage key="new" />} />
+          <Route path="/admin/master/users/:id" element={<UserFormPage key="edit" />} />
           <Route path="/admin/master/users/import" element={<UserImportPage />} />
         </Route>
 

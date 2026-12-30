@@ -13,7 +13,6 @@ import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StreamUtils;
@@ -59,14 +58,14 @@ public class CsvUserFileCodec {
 
     public void write(
             OutputStream outputStream,
-            Locale locale,
+            String[] headers,
             Consumer<Consumer<ExportedUserRow>> rowStreamer
     ) {
         try (OutputStreamWriter osw = new OutputStreamWriter(
                 StreamUtils.nonClosing(outputStream), StandardCharsets.UTF_8
         );
             CSVWriter writer = new CSVWriter(osw)) {
-            writer.writeNext(ExportedUserRow.headersFor(locale), true);
+            writer.writeNext(headers, true);
             rowStreamer.accept(row -> writer.writeNext(new String[]{
                     nullToEmpty(row.username()),
                     nullToEmpty(row.firstName()),

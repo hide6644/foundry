@@ -1,7 +1,8 @@
-import { Activity, Database, Shield, Users } from "lucide-react";
+import { Shield } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 import { cn } from "../../lib/utils";
+import { ADMIN_NAV_ITEMS } from "./adminNavItems";
 
 export function AdminSidebar() {
   const { t } = useTranslation();
@@ -24,22 +25,15 @@ export function AdminSidebar() {
         <span>{t("nav.admin")}</span>
       </h2>
       <nav className="space-y-1">
-        <NavLink to="/admin" end className={linkClass}>
-          <Shield className="h-4 w-4" aria-hidden="true" />
-          <span>{t("nav.adminTop")}</span>
-        </NavLink>
-        <NavLink to="/admin/master" end className={linkClass}>
-          <Database className="h-4 w-4" aria-hidden="true" />
-          <span>{t("nav.master")}</span>
-        </NavLink>
-        <NavLink to="/admin/master/users" className={linkClass}>
-          <Users className="h-4 w-4" aria-hidden="true" />
-          <span>{t("nav.users")}</span>
-        </NavLink>
-        <NavLink to="/admin/active-users" className={linkClass}>
-          <Activity className="h-4 w-4" aria-hidden="true" />
-          <span>{t("nav.activeUsers")}</span>
-        </NavLink>
+        {ADMIN_NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink key={item.to} to={item.to} end={item.end} className={linkClass}>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{t(item.labelKey)}</span>
+            </NavLink>
+          );
+        })}
       </nav>
     </aside>
   );

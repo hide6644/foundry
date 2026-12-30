@@ -3,16 +3,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { z } from "zod";
 import { apiClient } from "../../api/client";
+import { queryKeys } from "../../api/queryKeys";
 import { extractApiError, type AuthUser, type RoleOption } from "../../api/types";
 import { ConflictAlert } from "../../components/common/ConflictAlert";
 import { DateTimePicker } from "../../components/common/DateTimePicker";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { FormField, getFormFieldAria } from "../../components/common/FormField";
+import { LocalizedNameFields } from "../../components/common/LocalizedNameFields";
 import { AppLayout } from "../../components/layout/AppLayout";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonVariants } from "../../components/ui/Button";
 import {
   Card,
   CardContent,
@@ -24,11 +26,12 @@ import { Checkbox } from "../../components/ui/Checkbox";
 import { Input } from "../../components/ui/Input";
 import {
   applyApiFieldErrors,
-  EMAIL_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  USERNAME_MAX_LENGTH,
-  USERNAME_MIN_LENGTH,
-  USERNAME_REGEX,
+  confirmPasswordSchema,
+  emailSchema,
+  firstNameSchema,
+  lastNameSchema,
+  passwordSchema,
+  usernameSchema,
 } from "../../lib/validation";
 import { useAuth } from "../auth/AuthProvider";
 
@@ -56,13 +59,20 @@ const ADMIN_USER_FIELDS = [
   "roles",
 ] as const;
 
+class UserNotFoundError extends Error {
+  constructor() {
+    super("User not found");
+    this.name = "UserNotFoundError";
+  }
+}
+
 export function UserFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEditMode = Boolean(id);
   const numericId = id ? Number(id) : NaN;
+  const isInvalidEditId = isEditMode && !Number.isInteger(numericId);
 
-  const { t, i18n } = useTranslation();
-  const isJapanese = i18n.language === "ja";
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser, setUser } = useAuth();
@@ -71,7 +81,7 @@ export function UserFormPage() {
   const [hasConflict, setHasConflict] = useState(false);
 
   const { data: roleOptions = [] } = useQuery<RoleOption[]>({
-    queryKey: ["admin", "roles"],
+    queryKey: queryKeys.admin.roles,
     queryFn: async () => {
       const { data, error } = await apiClient.GET("/api/admin/roles");
       if (error || !data) {
@@ -84,17 +94,18 @@ export function UserFormPage() {
   const {
     data: existingUser,
     isLoading: isUserLoading,
+    error: userError,
     refetch: refetchUser,
   } = useQuery<AuthUser>({
-    queryKey: ["admin", "users", numericId],
-    enabled: isEditMode && Number.isFinite(numericId),
+    queryKey: queryKeys.admin.users.detail(numericId),
+    enabled: isEditMode && !isInvalidEditId,
+    retry: false,
     queryFn: async () => {
       const { data, error, response } = await apiClient.GET("/api/admin/users/{id}", {
         params: { path: { id: numericId } },
       });
       if (response.status === 404) {
-        navigate("/404", { replace: true });
-        throw new Error("Not found");
+        throw new UserNotFoundError();
       }
       if (error || !data) {
         throw new Error(t("messages.unexpectedError"));
@@ -105,30 +116,10 @@ export function UserFormPage() {
 
   const schema = useMemo(() => {
     const base = z.object({
-      username: z
-        .string()
-        .trim()
-        .min(USERNAME_MIN_LENGTH, t("validation.minLength", { min: USERNAME_MIN_LENGTH }))
-        .max(USERNAME_MAX_LENGTH, t("validation.maxLength", { max: USERNAME_MAX_LENGTH }))
-        .regex(USERNAME_REGEX, t("validation.usernameFormat")),
-      password: z.string().optional(),
-      confirmPassword: z.string().optional(),
-      firstName: z
-        .string()
-        .trim()
-        .min(1, t("validation.required"))
-        .max(64, t("validation.maxLength", { max: 64 })),
-      lastName: z
-        .string()
-        .trim()
-        .max(64, t("validation.maxLength", { max: 64 }))
-        .optional(),
-      email: z
-        .string()
-        .trim()
-        .min(1, t("validation.required"))
-        .email(t("validation.email"))
-        .max(EMAIL_MAX_LENGTH, t("validation.maxLength", { max: EMAIL_MAX_LENGTH })),
+      username: usernameSchema(t),
+      firstName: firstNameSchema(t),
+      lastName: lastNameSchema(t),
+      email: emailSchema(t),
       enabled: z.boolean(),
       accountLocked: z.boolean(),
       accountExpiredDate: z.string().optional(),
@@ -137,39 +128,21 @@ export function UserFormPage() {
     });
 
     if (isEditMode) {
-      return base;
+      return base.extend({
+        password: z.string().optional(),
+        confirmPassword: z.string().optional(),
+      });
     }
 
-    return base.superRefine((vals, ctx) => {
-      const password = vals.password ?? "";
-      const confirmPassword = vals.confirmPassword ?? "";
-      if (password.length < PASSWORD_MIN_LENGTH) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("validation.minLength", { min: PASSWORD_MIN_LENGTH }),
-          path: ["password"],
-        });
-      } else if (password.length > 80) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("validation.maxLength", { max: 80 }),
-          path: ["password"],
-        });
-      }
-      if (!confirmPassword) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("validation.required"),
-          path: ["confirmPassword"],
-        });
-      } else if (password !== confirmPassword) {
-        ctx.addIssue({
-          code: "custom",
-          message: t("validation.passwordMismatch"),
-          path: ["confirmPassword"],
-        });
-      }
-    });
+    return base
+      .extend({
+        password: passwordSchema(t),
+        confirmPassword: confirmPasswordSchema(t),
+      })
+      .refine((vals) => vals.password === vals.confirmPassword, {
+        message: t("validation.passwordMismatch"),
+        path: ["confirmPassword"],
+      });
   }, [isEditMode, t]);
 
   const {
@@ -262,7 +235,10 @@ export function UserFormPage() {
         if (currentUser && currentUser.id === data.id) {
           setUser(data);
         }
-        await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary }),
+        ]);
         pushMessage("success", t("screens.adminUserEdit.updated"));
         navigate("/admin/master/users", { replace: true });
       } else {
@@ -289,7 +265,10 @@ export function UserFormPage() {
           }
           return;
         }
-        await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.users.all }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.admin.summary }),
+        ]);
         pushMessage("success", t("screens.adminUserNew.created"));
         navigate("/admin/master/users", { replace: true });
       }
@@ -297,6 +276,10 @@ export function UserFormPage() {
       setFormError(t("messages.unexpectedError"));
     }
   };
+
+  if (isInvalidEditId || userError instanceof UserNotFoundError) {
+    return <Navigate to="/404" replace />;
+  }
 
   if (isEditMode && isUserLoading) {
     return (
@@ -310,34 +293,29 @@ export function UserFormPage() {
     );
   }
 
-  const firstNameField = (
-    <FormField
-      htmlFor="admin-user-first-name"
-      label={t("user.firstName")}
-      required
-      error={errors.firstName?.message}
-    >
-      <Input
-        id="admin-user-first-name"
-        {...getFormFieldAria("admin-user-first-name", errors.firstName?.message)}
-        {...register("firstName")}
-      />
-    </FormField>
-  );
-
-  const lastNameField = (
-    <FormField
-      htmlFor="admin-user-last-name"
-      label={t("user.lastName")}
-      error={errors.lastName?.message}
-    >
-      <Input
-        id="admin-user-last-name"
-        {...getFormFieldAria("admin-user-last-name", errors.lastName?.message)}
-        {...register("lastName")}
-      />
-    </FormField>
-  );
+  if (isEditMode && (userError || !existingUser)) {
+    return (
+      <AppLayout showAdminSidebar title={t("screens.adminUserEdit.title")}>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("screens.adminUserEdit.title")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ConflictAlert
+              message={t("messages.unexpectedError")}
+              hasConflict
+              onReload={() => {
+                void refetchUser();
+              }}
+            />
+            <Link to="/admin/master/users" className={buttonVariants({ variant: "outline" })}>
+              {t("button.back")}
+            </Link>
+          </CardContent>
+        </Card>
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout
@@ -426,19 +404,7 @@ export function UserFormPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {isJapanese ? (
-                <>
-                  {lastNameField}
-                  {firstNameField}
-                </>
-              ) : (
-                <>
-                  {firstNameField}
-                  {lastNameField}
-                </>
-              )}
-            </div>
+            <LocalizedNameFields idPrefix="admin-user" register={register} errors={errors} />
 
             <FormField
               htmlFor="admin-user-email"
@@ -539,10 +505,8 @@ export function UserFormPage() {
               <Button type="submit" loading={isSubmitting}>
                 {isEditMode ? t("button.update") : t("button.create")}
               </Button>
-              <Link to="/admin/master/users">
-                <Button type="button" variant="outline">
-                  {t("button.back")}
-                </Button>
+              <Link to="/admin/master/users" className={buttonVariants({ variant: "outline" })}>
+                {t("button.back")}
               </Link>
             </div>
           </form>

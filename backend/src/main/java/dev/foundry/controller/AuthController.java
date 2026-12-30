@@ -17,7 +17,6 @@ import dev.foundry.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.Locale;
@@ -104,8 +103,7 @@ public class AuthController {
         sessionAuthHelper.establishSession(authentication, userDetails, request, response, true);
 
         if (loginRequest.rememberMe()) {
-            HttpServletRequest rememberMeRequest = new RememberMeParameterRequestWrapper(request);
-            rememberMeServices.loginSuccess(rememberMeRequest, response, authentication);
+            rememberMeServices.issueRememberMeCookie(request, response, authentication);
         }
 
         return authService.getCurrentUser(userDetails.getId());
@@ -197,20 +195,5 @@ public class AuthController {
                 locale
         );
         return new MessageResponse(message);
-    }
-
-    private static final class RememberMeParameterRequestWrapper extends HttpServletRequestWrapper {
-
-        private RememberMeParameterRequestWrapper(HttpServletRequest request) {
-            super(request);
-        }
-
-        @Override
-        public String getParameter(String name) {
-            if ("remember-me".equals(name)) {
-                return "true";
-            }
-            return super.getParameter(name);
-        }
     }
 }

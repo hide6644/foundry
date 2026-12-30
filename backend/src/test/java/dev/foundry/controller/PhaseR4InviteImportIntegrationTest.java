@@ -7,26 +7,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.util.GreenMail;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import dev.foundry.domain.User;
 import dev.foundry.repository.UserRepository;
+import dev.foundry.support.GreenMailTestSupport;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
 import jakarta.mail.internet.MimeMessage;
-import jakarta.servlet.http.Cookie;
 import java.io.ByteArrayOutputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,40 +30,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestContainerConfig.class)
+@Import({PostgresTestContainerConfig.class, GreenMailTestSupport.class})
 @ActiveProfiles("test")
 class PhaseR4InviteImportIntegrationTest {
 
     private static final Pattern TOKEN_PATTERN = Pattern.compile("token=([^\\s&]+)");
 
-    private static final GreenMail greenMail = new GreenMail(ServerSetupTest.SMTP.dynamicPort())
-            .withConfiguration(GreenMailConfiguration.aConfig().withDisabledAuthentication());
-
-    static {
-        greenMail.start();
-    }
-
-    @AfterAll
-    static void stopMailServer() {
-        greenMail.stop();
-    }
-
-    @DynamicPropertySource
-    static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.mail.host", () -> "127.0.0.1");
-        registry.add("spring.mail.port", () -> greenMail.getSmtp().getPort());
-    }
+    private static final GreenMail greenMail = GreenMailTestSupport.greenMail();
 
     @Autowired
     private MockMvc mockMvc;
@@ -82,7 +57,7 @@ class PhaseR4InviteImportIntegrationTest {
 
     @Test
     void importedUsersReceiveInviteEmailCannotLoginBeforeActivationAndCanLoginAfterPasswordSetup() throws Exception {
-        SessionClient admin = login("administrator", "administrator");
+        MockMvcSessionClient admin = MockMvcSessionClient.login(mockMvc, "administrator", "administrator");
 
         // 1. Import 4-column CSV (1 valid, 1 invalid)
         String csv = """
@@ -153,8 +128,8 @@ class PhaseR4InviteImportIntegrationTest {
         User imported = userRepository.findByUsername("r4csvinv").orElseThrow();
         assertThat(imported.isEnabled()).isFalse();
 
-        SessionClient invitee = new SessionClient();
-        invitee.csrf = fetchCsrf(invitee);
+        MockMvcSessionClient invitee = new MockMvcSessionClient();
+        invitee.fetchCsrf(mockMvc);
         mockMvc.perform(invitee.applyWithCsrf(post("/api/auth/login"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"r4csvinv\",\"password\":\"InvitedStrongPass1!\",\"rememberMe\":false}"))
@@ -229,67 +204,6 @@ class PhaseR4InviteImportIntegrationTest {
 
             workbook.write(out);
             return out.toByteArray();
-        }
-    }
-
-    private SessionClient login(String username, String password) throws Exception {
-        SessionClient client = new SessionClient();
-        client.csrf = fetchCsrf(client);
-        MockHttpServletResponse loginResponse = mockMvc.perform(client.applyWithCsrf(post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\",\"rememberMe\":false}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(loginResponse);
-        return client;
-    }
-
-    private String fetchCsrf(SessionClient client) throws Exception {
-        MockHttpServletResponse csrfResponse = mockMvc.perform(client.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        client.update(csrfResponse);
-        Cookie xsrf = client.cookies.get("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
-        return xsrf.getValue();
-    }
-
-    private static final class SessionClient {
-        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
-        private String csrf;
-
-        void update(MockHttpServletResponse response) {
-            Cookie[] responseCookies = response.getCookies();
-            if (responseCookies == null) {
-                return;
-            }
-            for (Cookie cookie : responseCookies) {
-                if (cookie.getMaxAge() == 0) {
-                    cookies.remove(cookie.getName());
-                } else {
-                    cookies.put(cookie.getName(), cookie);
-                }
-            }
-        }
-
-        MockHttpServletRequestBuilder apply(MockHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder;
-        }
-
-        MockHttpServletRequestBuilder applyWithCsrf(MockHttpServletRequestBuilder builder) {
-            return apply(builder).header("X-XSRF-TOKEN", csrf);
-        }
-
-        MockMultipartHttpServletRequestBuilder applyWithCsrf(MockMultipartHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder.header("X-XSRF-TOKEN", csrf);
         }
     }
 }

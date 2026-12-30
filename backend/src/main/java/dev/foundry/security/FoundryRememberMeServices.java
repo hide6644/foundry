@@ -24,6 +24,14 @@ public class FoundryRememberMeServices extends PersistentTokenBasedRememberMeSer
         this.tokenRepository = tokenRepository;
     }
 
+    public void issueRememberMeCookie(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication
+    ) {
+        onLoginSuccess(request, response, authentication);
+    }
+
     @Override
     public void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
         String rememberMeCookie = extractRememberMeCookie(request);

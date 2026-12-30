@@ -1,10 +1,10 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { apiFetch } from "../../api/client";
 import { useFlashMessages } from "../../components/common/FlashMessageContext";
 import { Modal } from "../../components/common/Modal";
 import { Button } from "../../components/ui/Button";
-import { getAppLanguage } from "../../i18n";
 import { downloadBlob } from "../../lib/download";
 
 type ExportFormat = "xml" | "xlsx" | "csv";
@@ -31,15 +31,13 @@ export function ExportModal({ open, onClose, username, email }: ExportModalProps
       if (email?.trim()) {
         params.set("email", email.trim());
       }
-      const response = await fetch(`/api/admin/users/export?${params.toString()}`, {
+      const response = await apiFetch(`/api/admin/users/export?${params.toString()}`, {
         method: "GET",
-        credentials: "same-origin",
-        headers: {
-          "Accept-Language": getAppLanguage(),
-        },
       });
       if (!response.ok) {
-        pushMessage("error", t("messages.unexpectedError"));
+        if (response.status !== 401) {
+          pushMessage("error", t("messages.unexpectedError"));
+        }
         return;
       }
       const blob = await response.blob();

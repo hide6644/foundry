@@ -1,15 +1,8 @@
 package dev.foundry.exception;
 
-public class ResourceNotFoundException extends RuntimeException {
-
-    private final String messageKey;
+public class ResourceNotFoundException extends MessageKeyException {
 
     public ResourceNotFoundException(String messageKey) {
         super(messageKey);
-        this.messageKey = messageKey;
-    }
-
-    public String getMessageKey() {
-        return messageKey;
     }
 }

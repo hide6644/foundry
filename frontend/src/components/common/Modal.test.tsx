@@ -1,11 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { Modal } from "./Modal";
 
 describe("Modal", () => {
-  afterEach(() => {
-    cleanup();
-  });
   it("renders nothing when closed", () => {
     render(
       <Modal open={false} title="Test Modal" closeLabel="Close" onClose={vi.fn()}>

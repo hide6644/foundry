@@ -88,7 +88,8 @@ public class UserImportExportService {
                 successCount++;
             } catch (DataIntegrityViolationException ex) {
                 String uniqueMessage = alreadyInUseMessage(locale);
-                errors.add(new ImportErrorDetail(row.rowNo(), fieldLabel("username", locale), uniqueMessage));
+                String duplicateField = resolveDuplicateField(row);
+                errors.add(new ImportErrorDetail(row.rowNo(), fieldLabel(duplicateField, locale), uniqueMessage));
             }
         }
         return new UserImportResponse(successCount, errors);
@@ -105,10 +106,19 @@ public class UserImportExportService {
         Consumer<Consumer<ExportedUserRow>> streamer = rowConsumer -> streamExportedRows(username, email, rowConsumer);
 
         switch (format) {
-            case CSV -> csvCodec.write(outputStream, locale, streamer);
-            case XLSX -> excelCodec.write(outputStream, locale, streamer);
+            case CSV -> csvCodec.write(outputStream, exportHeaders(locale), streamer);
+            case XLSX -> excelCodec.write(outputStream, exportHeaders(locale), streamer);
             case XML -> xmlCodec.write(outputStream, streamer);
         }
+    }
+
+    private String[] exportHeaders(Locale locale) {
+        return new String[]{
+                fieldLabel("username", locale),
+                fieldLabel("firstName", locale),
+                fieldLabel("lastName", locale),
+                fieldLabel("email", locale)
+        };
     }
 
     private void streamExportedRows(String username, String email, Consumer<ExportedUserRow> rowConsumer) {
@@ -163,7 +173,7 @@ public class UserImportExportService {
             candidates.add(new RowErrorCandidate("username", alreadyInUseMessage(locale)));
         }
 
-        String normalizedEmail = row.email() == null ? null : row.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(row.email());
         if (normalizedEmail != null && !normalizedEmail.isEmpty()
                 && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             candidates.add(new RowErrorCandidate("email", alreadyInUseMessage(locale)));
@@ -174,6 +184,20 @@ public class UserImportExportService {
                         .thenComparing(RowErrorCandidate::message))
                 .map(c -> new ImportErrorDetail(row.rowNo(), fieldLabel(c.field(), locale), c.message()))
                 .toList();
+    }
+
+    private String resolveDuplicateField(ImportedUserRow row) {
+        String normalizedUsername = User.normalizeUsername(row.username());
+        if (normalizedUsername != null && !normalizedUsername.isEmpty()
+                && userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
+            return "username";
+        }
+        String normalizedEmail = User.normalizeEmail(row.email());
+        if (normalizedEmail != null && !normalizedEmail.isEmpty()
+                && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            return "email";
+        }
+        return "username";
     }
 
     private String fieldLabel(String field, Locale locale) {

@@ -42,7 +42,7 @@ async function waitForEmailUrl(
   throw new Error(`Timed out waiting for email to ${recipient} containing ${pathFragment}`);
 }
 
-test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => {
+test("Foundry end-to-end acceptance flow", async ({ page, request }) => {
   await clearMailpit(request);
 
   // Unique suffix per run so re-runs stay isolated
@@ -54,7 +54,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   const csvOkEmail = `${csvOkUser}@example.com`;
   const cleanupUsers = new Set([signupUser, adminCreatedUser, csvOkUser]);
 
-  // 1. Unauthenticated access redirects to /login + bidirectional language toggle (MIG-12)
+  // 1. Unauthenticated access redirects to /login + bidirectional language toggle
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
 
@@ -72,7 +72,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await expect(page.getByRole("heading", { name: "Sign in to Foundry" })).toBeVisible();
   expect(page.url()).not.toContain("locale=");
 
-  // Switch back to Japanese for MIG-05/MIG-06 checks
+  // Switch back to Japanese for localized label and export checks
   await page.getByRole("button", { name: "Language" }).click();
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe("ja");
 
@@ -143,7 +143,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.getByRole("button", { name: "ログアウト" }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  // 5. Admin login -> /admin dashboard summary -> active users -> reload -> create user (REF-01/MIG-06)
+  // 5. Admin login -> /admin dashboard summary -> active users -> create user
   await expect(page.getByRole("heading", { name: "Foundry にログイン" })).toBeVisible();
   await page.getByLabel("ユーザ名").fill("administrator");
   await page.getByLabel("パスワード").fill("administrator");
@@ -158,7 +158,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.goto("/admin/active-users");
   await expect(page.getByRole("cell", { name: "administrator" })).toBeVisible();
 
-  // Create user via Admin UI (verify MIG-06 labels & REF-01 no default expiry)
+  // Create user via Admin UI (verify localized labels & no default expiry)
   await page.goto("/admin/master/users/new");
   await expect(page.getByLabel("アカウント有効期限日時")).toBeVisible();
   await expect(page.getByLabel("パスワード有効期限日時")).toBeVisible();
@@ -173,7 +173,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   await page.getByRole("button", { name: "登録" }).click();
   await expect(page).toHaveURL(/\/admin\/master\/users$/);
 
-  // 6. 4-column CSV invite import (REF-13) -> verify invite email in Mailpit
+  // 6. 4-column CSV invite import -> verify invite email in Mailpit
   await clearMailpit(request);
   await page.goto("/admin/master/users/import");
   await expect(page.getByText("取込ファイルレイアウト（4列・パスワード不要）")).toBeVisible();
@@ -196,7 +196,7 @@ test("Foundry end-to-end acceptance flow (R1-R5)", async ({ page, request }) => 
   const inviteUrl = await waitForEmailUrl(request, csvOkEmail, "/password-reset");
   expect(inviteUrl).toContain(`username=${csvOkUser}`);
 
-  // 7. UsersListPage sort / page size / filtered CSV export / custom ConfirmDialog delete (REF-11/12/14)
+  // 7. UsersListPage sort / page size / filtered CSV export / custom ConfirmDialog delete
   await page.goto(`/admin/master/users?username=${csvOkUser}`);
   await page.getByLabel("表示件数").selectOption("20");
   await expect(page).toHaveURL(/size=20/);

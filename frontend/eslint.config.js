@@ -30,7 +30,7 @@ export default [
         {
           allowConstantExport: true,
           allowExportNames: [
-            "AUTH_ME_QUERY_KEY",
+            "buttonVariants",
             "useAuth",
             "useFlashMessages",
             "getFormFieldAria",

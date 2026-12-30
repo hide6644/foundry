@@ -13,7 +13,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate:api": "node scripts/generate-api.mjs",
-    "generate:api:live": "openapi-typescript http://localhost:8080/v3/api-docs -o src/api/generated/schema.d.ts",
     "generate:api:file": "openapi-typescript ../backend/target/openapi.json -o src/api/generated/schema.d.ts"
   },
   "dependencies": {

@@ -6,23 +6,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.icegreen.greenmail.configuration.GreenMailConfiguration;
 import com.icegreen.greenmail.util.GreenMail;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import dev.foundry.domain.User;
 import dev.foundry.mail.MailService;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.ActiveUserTracker;
+import dev.foundry.support.GreenMailTestSupport;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
 import jakarta.servlet.http.Cookie;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,39 +27,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(PostgresTestContainerConfig.class)
+@Import({PostgresTestContainerConfig.class, GreenMailTestSupport.class})
 @ActiveProfiles("test")
 class PhaseR2RememberMeAndAsyncMailTest {
 
-    private static final GreenMail greenMail = new GreenMail(ServerSetupTest.SMTP.dynamicPort())
-            .withConfiguration(GreenMailConfiguration.aConfig().withDisabledAuthentication());
-
-    static {
-        greenMail.start();
-    }
-
-    @AfterAll
-    static void stopMailServer() {
-        greenMail.stop();
-    }
-
-    @DynamicPropertySource
-    static void mailProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.mail.host", () -> "127.0.0.1");
-        registry.add("spring.mail.port", () -> greenMail.getSmtp().getPort());
-    }
+    private static final GreenMail greenMail = GreenMailTestSupport.greenMail();
 
     @Autowired
     private MockMvc mockMvc;
@@ -92,34 +69,18 @@ class PhaseR2RememberMeAndAsyncMailTest {
     @Test
     void rememberMePersistsRotatesTokenAndLogoutRevokesOnlyCurrentSeries() throws Exception {
         // Login session A with rememberMe=true
-        CookieJar jarA = new CookieJar();
-        String csrfA = fetchCsrf(jarA);
-        MockHttpServletResponse loginA = mockMvc.perform(applyCsrf(jarA, csrfA, post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"administrator\",\"password\":\"administrator\",\"rememberMe\":true}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        jarA.update(loginA);
+        MockMvcSessionClient jarA = MockMvcSessionClient.login(mockMvc, "administrator", "administrator", true);
 
-        Cookie cookieA1 = jarA.get("REMEMBER_ME");
+        Cookie cookieA1 = jarA.getCookie("REMEMBER_ME");
         assertThat(cookieA1).isNotNull();
         String seriesA = extractSeries(cookieA1.getValue());
         assertThat(countTokensForUser("administrator")).isEqualTo(1);
         String tokenA1 = findTokenBySeries(seriesA);
 
         // Login session B with rememberMe=true
-        CookieJar jarB = new CookieJar();
-        String csrfB = fetchCsrf(jarB);
-        MockHttpServletResponse loginB = mockMvc.perform(applyCsrf(jarB, csrfB, post("/api/auth/login"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"administrator\",\"password\":\"administrator\",\"rememberMe\":true}"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        jarB.update(loginB);
+        MockMvcSessionClient jarB = MockMvcSessionClient.login(mockMvc, "administrator", "administrator", true);
 
-        Cookie cookieB1 = jarB.get("REMEMBER_ME");
+        Cookie cookieB1 = jarB.getCookie("REMEMBER_ME");
         assertThat(cookieB1).isNotNull();
         String seriesB = extractSeries(cookieB1.getValue());
         assertThat(seriesB).isNotEqualTo(seriesA);
@@ -144,8 +105,8 @@ class PhaseR2RememberMeAndAsyncMailTest {
 
         // Logout session A with rotated cookieA2 -> deletes ONLY seriesA
         jarA.update(rememberMeResponse);
-        String logoutCsrf = fetchCsrf(jarA);
-        mockMvc.perform(applyCsrf(jarA, logoutCsrf, post("/api/auth/logout")))
+        jarA.fetchCsrf(mockMvc);
+        mockMvc.perform(jarA.applyWithCsrf(post("/api/auth/logout")))
                 .andExpect(status().isNoContent());
 
         assertThat(countTokensBySeries(seriesA)).isZero();
@@ -208,49 +169,5 @@ class PhaseR2RememberMeAndAsyncMailTest {
         String[] parts = decoded.split(":", 2);
         assertThat(parts).hasSize(2);
         return URLDecoder.decode(parts[0], StandardCharsets.UTF_8);
-    }
-
-    private String fetchCsrf(CookieJar jar) throws Exception {
-        MockHttpServletResponse response = mockMvc.perform(jar.apply(get("/api/auth/csrf")))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        jar.update(response);
-        Cookie xsrf = jar.get("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
-        return xsrf.getValue();
-    }
-
-    private MockHttpServletRequestBuilder applyCsrf(CookieJar jar, String csrf, MockHttpServletRequestBuilder builder) {
-        return jar.apply(builder).header("X-XSRF-TOKEN", csrf);
-    }
-
-    private static final class CookieJar {
-        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
-
-        void update(MockHttpServletResponse response) {
-            Cookie[] responseCookies = response.getCookies();
-            if (responseCookies == null) {
-                return;
-            }
-            for (Cookie cookie : responseCookies) {
-                if (cookie.getMaxAge() == 0) {
-                    cookies.remove(cookie.getName());
-                } else {
-                    cookies.put(cookie.getName(), cookie);
-                }
-            }
-        }
-
-        Cookie get(String name) {
-            return cookies.get(name);
-        }
-
-        MockHttpServletRequestBuilder apply(MockHttpServletRequestBuilder builder) {
-            if (!cookies.isEmpty()) {
-                builder.cookie(cookies.values().toArray(Cookie[]::new));
-            }
-            return builder;
-        }
     }
 }

@@ -25,7 +25,7 @@ export function SignupVerifyPage() {
     const username = searchParams.get("username")?.trim() ?? "";
     const token = searchParams.get("token")?.trim() ?? "";
 
-    // MIG-01: Reject empty/missing token immediately
+    // Reject empty/missing token immediately
     if (!username || !token) {
       pushMessage("error", t("auth.verify.invalidToken"));
       navigate("/login", { replace: true });

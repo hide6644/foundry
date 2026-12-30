@@ -4,13 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.reset;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.foundry.repository.UserRepository;
+import dev.foundry.support.MockMvcSessionClient;
 import dev.foundry.support.PostgresTestContainerConfig;
-import jakarta.servlet.http.Cookie;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -22,7 +21,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mail.MailSendException;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -54,23 +52,20 @@ class PhaseR2AsyncMailResilienceTest {
 
         doAnswer(invocation -> {
             int attempt = attempts.incrementAndGet();
-            latch.countDown();
-            if (attempt == 1) {
-                Thread.sleep(200);
+            try {
+                if (attempt == 1) {
+                    Thread.sleep(200);
+                }
+                throw new MailSendException("Simulated SMTP outage #" + attempt);
+            } finally {
+                latch.countDown();
             }
-            throw new MailSendException("Simulated SMTP outage #" + attempt);
         }).when(mailTransport).send(any(MailMessage.class));
 
-        MockHttpServletResponse csrfResponse = mockMvc.perform(get("/api/auth/csrf"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        Cookie xsrf = csrfResponse.getCookie("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
+        MockMvcSessionClient client = new MockMvcSessionClient();
+        client.fetchCsrf(mockMvc);
 
-        mockMvc.perform(post("/api/auth/signup")
-                        .cookie(xsrf)
-                        .header("X-XSRF-TOKEN", xsrf.getValue())
+        mockMvc.perform(client.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -95,23 +90,20 @@ class PhaseR2AsyncMailResilienceTest {
 
         doAnswer(invocation -> {
             int attempt = attempts.incrementAndGet();
-            latch.countDown();
-            if (attempt == 1) {
-                throw new MailSendException("Temporary SMTP error");
+            try {
+                if (attempt == 1) {
+                    throw new MailSendException("Temporary SMTP error");
+                }
+                return null;
+            } finally {
+                latch.countDown();
             }
-            return null;
         }).when(mailTransport).send(any(MailMessage.class));
 
-        MockHttpServletResponse csrfResponse = mockMvc.perform(get("/api/auth/csrf"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse();
-        Cookie xsrf = csrfResponse.getCookie("XSRF-TOKEN");
-        assertThat(xsrf).isNotNull();
+        MockMvcSessionClient client = new MockMvcSessionClient();
+        client.fetchCsrf(mockMvc);
 
-        mockMvc.perform(post("/api/auth/signup")
-                        .cookie(xsrf)
-                        .header("X-XSRF-TOKEN", xsrf.getValue())
+        mockMvc.perform(client.applyWithCsrf(post("/api/auth/signup"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

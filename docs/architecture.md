@@ -23,7 +23,7 @@ flowchart LR
 - **Backend（`backend/Dockerfile`）**: `maven:3.9-eclipse-temurin-25` でビルド後に `java -Djarmode=tools -jar target/app.jar extract` で依存ライブラリとアプリ JAR を分離抽出し、`eclipse-temurin:25-jre` 上で非 root ユーザー `foundry` として実行します。`HEALTHCHECK` は `/actuator/health/readiness` を参照します。
 - **Frontend / Proxy（`frontend/Dockerfile`, `frontend/nginx/`）**: `node:24-alpine` + `pnpm@12` でビルドした静的成果物を `nginxinc/nginx-unprivileged:stable-alpine` へ配置します。
   - **セキュリティヘッダ**（`frontend/nginx/security-headers.conf`）: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`, および `X-Forwarded-Proto: https` / HTTPS 接続時のみ有効な条件付き `Strict-Transport-Security` を付与します（`add_header` 定義のある全 `location` で明示的に `include`）。
-  - **プロキシ設定**（`frontend/nginx/default.conf.template`）: `NGINX_ENVSUBST_FILTER=^BACKEND_UPSTREAM$` で `${BACKEND_UPSTREAM}` のみ置換し、`/api/` では `X-Forwarded-*` 転送・`proxy_buffering off`（ストリーミングエクスポート対応）・`client_max_body_size 26m`・重複防止の `proxy_hide_header` を適用します。`/v3/api-docs` はプロキシ対象外です。
+  - **プロキシ設定**（`frontend/nginx/default.conf.template`）: `NGINX_ENVSUBST_FILTER=^BACKEND_UPSTREAM$` で `${BACKEND_UPSTREAM}` のみ置換し、`/api/` では `X-Forwarded-*` 転送・`proxy_buffering off`（ストリーミングエクスポート対応）・`client_max_body_size 26m`・重複防止の `proxy_hide_header`（`X-Frame-Options` / `X-Content-Type-Options` / `Strict-Transport-Security`）を適用します。`/v3/api-docs` および `/actuator/**` はプロキシ対象外（内部専用）です。
   - **ヘルスチェック**: `/nginx-health` で `200 ok` を返します。
 - **Spring Boot 本番運用設定（`application.yml` / `application-prod.yml`）**: Graceful Shutdown（`30s`）、`server.forward-headers-strategy: framework`、Actuator Liveness / Readiness Probe 公開、および `prod` プロファイルでの `COOKIE_SECURE=true`・`SPRINGDOC_ENABLED=false`・ECS JSON 構造化ログ（`LOG_STRUCTURED_FORMAT=ecs`）を標準としています。
 
@@ -136,7 +136,7 @@ erDiagram
 | 区分 | 権限 | メソッド / パス | 概要 |
 | --- | --- | --- | --- |
 | ヘルスチェック | 公開 | `GET /api/health` | アプリ稼働確認 |
-| Probe | 公開 | `GET /actuator/health/liveness`, `GET /actuator/health/readiness` | コンテナ向け Liveness / Readiness Probe |
+| Actuator（内部用） | 公開 | `GET /actuator/health/liveness`, `GET /actuator/health/readiness`, `GET /actuator/info` | コンテナ Probe・ビルド情報（`compose.prod.yaml` では Nginx 非公開） |
 | 認証 | 公開 | `GET /api/auth/csrf` | CSRF トークン Cookie 発行 |
 | 認証 | 公開 | `POST /api/auth/login` | JSON ログイン |
 | 認証 | 認証済 | `POST /api/auth/logout` | ログアウト・現在 Remember-Me 系列削除 |
@@ -180,7 +180,7 @@ erDiagram
 
 - **対応形式**: CSV、Excel（`.xlsx`）、XML。
 - **対称 4 列レイアウト**: インポート・エクスポートともに **`username`, `firstName`, `lastName`, `email`** の 4 列構成（パスワード列なし）。
-- **インポート**: マルチパート上限 `2MB`。2 行目起点で部分成功方式とし、行単位エラーを一覧で返却します。取込ユーザーは `enabled = false` とランダム仮ハッシュで保存し、初回パスワード設定用の招待メール（`PASSWORD_RESET` トークン）を非同期送信します。XML パーサは DTD / 外部エンティティ（XXE）を無効化しています。
+- **インポート**: ファイルサイズ上限 `2MB`（マルチパートリクエスト上限 `26MB`）。2 行目起点で部分成功方式とし、行単位エラーを一覧で返却します。取込ユーザーは `enabled = false` とランダム仮ハッシュで保存し、初回パスワード設定用の招待メール（`PASSWORD_RESET` トークン）を非同期送信します。XML パーサは DTD / 外部エンティティ（XXE）を無効化しています。
 - **エクスポート**: `StreamingResponseBody` + `SXSSFWorkbook` + StAX によるストリーミング出力。一覧画面の `username` / `email` 検索条件を引き継ぎ、パスワードハッシュや生トークンは構造的に出力されません。
 
 ---

@@ -18,8 +18,6 @@ import dev.foundry.repository.RoleRepository;
 import dev.foundry.repository.UserRepository;
 import dev.foundry.security.AuthTokenService;
 import dev.foundry.security.FoundryUserDetails;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -65,15 +63,9 @@ public class AuthService {
     @Transactional
     public void signup(SignupRequest request, Locale locale) {
         String normalizedUsername = User.normalizeUsername(request.username());
-        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = User.normalizeEmail(request.email());
 
         List<FieldErrorDetail> duplicates = new ArrayList<>();
-        String uniqueMessage = messageSource.getMessage(
-                "errors.validation",
-                null,
-                "Validation failed.",
-                locale
-        );
         String alreadyInUse = messageSource.getMessage("errors.unique", null, "already in use", locale);
 
         if (userRepository.existsByUsernameIgnoreCase(normalizedUsername)) {
@@ -83,7 +75,7 @@ public class AuthService {
             duplicates.add(new FieldErrorDetail("email", "UNIQUE_KEY", alreadyInUse));
         }
         if (!duplicates.isEmpty()) {
-            throw new ApiValidationException(uniqueMessage, duplicates);
+            throw new ApiValidationException(duplicates);
         }
 
         Role userRole = roleRepository.findById(Role.USER)
@@ -93,19 +85,12 @@ public class AuthService {
                 normalizedUsername,
                 passwordEncoder.encode(request.password()),
                 request.firstName().trim(),
-                trimToNull(request.lastName()),
+                User.trimToNull(request.lastName()),
                 normalizedEmail
         );
         user.setEnabled(false);
         user.setAccountLocked(false);
-        int credentialsExpiredDays = appProperties.security().credentialsExpiredDays();
-        if (credentialsExpiredDays > 0) {
-            user.setCredentialsExpiredDate(
-                    Instant.now().plus(credentialsExpiredDays, ChronoUnit.DAYS)
-            );
-        } else {
-            user.setCredentialsExpiredDate(null);
-        }
+        user.setCredentialsExpiredDate(appProperties.security().nextCredentialsExpiredDate());
         user.addRole(userRole);
         user = userRepository.save(user);
 
@@ -146,6 +131,7 @@ public class AuthService {
         User user = authTokenService.consumeToken(request.username(), request.token(), AuthTokenType.PASSWORD_RESET);
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         user.setEnabled(true);
+        user.setCredentialsExpiredDate(appProperties.security().nextCredentialsExpiredDate());
         user = userRepository.save(user);
         mailService.sendPasswordUpdatedMail(user, locale);
     }
@@ -160,6 +146,7 @@ public class AuthService {
         }
 
         user.setPassword(passwordEncoder.encode(request.newPassword()));
+        user.setCredentialsExpiredDate(appProperties.security().nextCredentialsExpiredDate());
         userRepository.save(user);
     }
 
@@ -168,13 +155,5 @@ public class AuthService {
         User user = userRepository.findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + userId));
         return AuthUserResponse.from(user);
-    }
-
-    private String trimToNull(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

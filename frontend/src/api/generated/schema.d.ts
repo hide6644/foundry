@@ -413,7 +413,7 @@ export interface components {
         PasswordChangeRequest: {
             /** @description Current password */
             currentPassword: string;
-            /** @description New password (10-80 characters, not commonly weak) */
+            /** @description New password (up to 80 characters, meeting minimum length and strength policy) */
             newPassword: string;
             /** @description Confirmation password matching newPassword */
             confirmPassword: string;
@@ -460,7 +460,7 @@ export interface components {
         SignupRequest: {
             /** @description Username (3-32 characters: letters, digits, ., _, -) */
             username: string;
-            /** @description Password (10-80 characters, not commonly weak) */
+            /** @description Password (up to 80 characters, meeting minimum length and strength policy) */
             password: string;
             /** @description Confirmation password matching password */
             confirmPassword: string;
@@ -487,7 +487,7 @@ export interface components {
             username: string;
             /** @description One-time password reset token */
             token: string;
-            /** @description New password (10-80 characters, not commonly weak) */
+            /** @description New password (up to 80 characters, meeting minimum length and strength policy) */
             newPassword: string;
             /** @description Confirmation password matching newPassword */
             confirmPassword: string;
@@ -516,7 +516,7 @@ export interface components {
         AdminUserCreateRequest: {
             /** @description Username (3-32 characters: letters, digits, ., _, -) */
             username: string;
-            /** @description Password (10-80 characters, not commonly weak) */
+            /** @description Password (up to 80 characters, meeting minimum length and strength policy) */
             password: string;
             /** @description Confirmation password matching password */
             confirmPassword: string;
@@ -1014,7 +1014,6 @@ export interface operations {
                 page?: number;
                 size?: number;
                 sort?: string;
-                mode?: string;
             };
             header?: never;
             path?: never;

@@ -27,7 +27,7 @@ async function main() {
     source = fallbackFile;
   } else {
     console.error(
-      `OpenAPI schema not found. Start the backend (cd backend && mvn spring-boot:run) or generate the spec file (cd backend && mvn test).`,
+      `OpenAPI schema not found. Start the backend (cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=local) or generate the spec file (cd backend && mvn test).`,
     );
     process.exit(1);
   }

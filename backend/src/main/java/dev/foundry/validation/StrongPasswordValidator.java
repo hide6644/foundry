@@ -5,6 +5,7 @@ import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 import java.util.Locale;
 import java.util.Set;
+import org.hibernate.validator.constraintvalidation.HibernateConstraintValidatorContext;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class StrongPasswordValidator implements ConstraintValidator<StrongPassword, String> {
@@ -56,6 +57,11 @@ public class StrongPasswordValidator implements ConstraintValidator<StrongPasswo
             return true;
         }
         if (value.length() < minLength) {
+            context.disableDefaultConstraintViolation();
+            context.unwrap(HibernateConstraintValidatorContext.class)
+                    .addMessageParameter("min", minLength);
+            context.buildConstraintViolationWithTemplate("{foundry.validation.PasswordMinLength.message}")
+                    .addConstraintViolation();
             return false;
         }
         if (value.chars().distinct().count() <= 1) {
